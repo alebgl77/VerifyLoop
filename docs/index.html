@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b192b">
+<title>18 patches passed. So we broke them. | VerifyLoop</title>
+<meta name="description" content="A reproducible study of three coding agent sessions, six JavaScript tasks and six deliberately seeded faults. Compare smoke tests, npm and VerifyLoop.">
+<meta property="og:title" content="18 patches passed. So we broke them.">
+<meta property="og:description" content="Explore six seeded faults and see exactly what running the full test suite changed. All 18 original patches passed on the first try.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raw.githubusercontent.com/alebgl77/VerifyLoop/main/docs/study.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--ink:#0b192b;--slate:#455b68;--mint:#61f2c3;--green:#05624f;--line:#cbd9d9;--mono:ui-monospace,'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:1.25rem}
+body{margin:0;font:17px/1.55 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f6f9f8;color:var(--ink)}
+a{color:inherit;text-underline-offset:.22em}
+a:hover{text-decoration-thickness:2px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #f18d38;outline-offset:4px}
+code,.label,.cases b,.number{font-family:var(--mono)}
+.wrap{width:min(1110px,91%);margin-inline:auto}
+nav,footer,.brand,.links,.entry,.outcomes,.panelhead{display:flex;align-items:center}
+nav,footer,.panelhead{justify-content:space-between;gap:16px}
+.top{background:var(--ink);color:#fff}
+nav{padding-block:21px;border-bottom:1px solid #304359}
+.brand{font-size:21px;letter-spacing:-.7px;font-weight:750;gap:9px;text-decoration:none}
+.brand svg{height:39px;width:39px}
+.links{gap:25px;font-weight:600;font-size:15px}
+.links a{text-decoration:none}
+.links a:hover{color:var(--mint)}
+.hero{display:grid;grid-template-columns:1.12fr 1fr;align-items:center;gap:6%;padding-block:clamp(44px,6vw,85px)}
+.label{font-size:12px;line-height:1.5;letter-spacing:.105em;text-transform:uppercase;font-weight:700;color:var(--green)}
+.top .label,.terminal .label{color:var(--mint)}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{letter-spacing:-.045em;line-height:1.08}
+h1{font-size:clamp(44px,5vw,68px);margin:20px 0 21px}
+h1 span{color:var(--mint)}
+.intro{color:#cfdae5;font-size:18px;max-width:48ch}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:22px;background:var(--mint);color:var(--ink);border-radius:7px;padding:13px 20px;font-size:16px;font-weight:750;text-decoration:none;margin-top:25px}
+.cta:hover{background:#a5ffdf}
+figure{border:1px solid #34485e;padding:clamp(17px,2.1vw,31px);border-radius:16px;background:#11243a}
+figcaption{font-weight:650;font-size:19px;letter-spacing:-.025em}
+.chart{display:grid;grid-template-columns:minmax(108px,1.6fr) repeat(6,1fr);align-items:center;gap:9px 6px;margin:23px 0;color:#bcd0e2}
+.chart small{text-align:center;font:12px var(--mono)}
+.chart strong{font-size:13px;line-height:1.3;letter-spacing:-.02em;color:white;font-weight:600}
+.chart i{display:grid;place-content:center;color:var(--mint);font:700 17px/1 var(--mono);background:#174047;border:1px solid #27605a;border-radius:5px;height:37px}
+.chart i:before{content:'✓'}
+figcaption span{float:right;color:var(--mint);font-family:var(--mono)}
+figure p{color:#bfcede;font-size:14px;line-height:1.55;border-top:1px solid #34485e;padding-top:16px}
+section{padding-block:clamp(40px,5vw,68px)}
+h2{font-size:clamp(32px,4.1vw,49px);margin:12px 0 15px}
+.lede{max-width:77ch;color:var(--slate)}
+.cases{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:28px 0 14px}
+.cases button{border-radius:7px;background:white;border:1px solid var(--line);text-align:left;padding:14px 12px;line-height:1.2;font-size:15px;font-weight:650;display:flex;align-items:center;gap:9px}
+.cases b{font-size:12px;font-weight:500;color:var(--slate)}
+.cases button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.cases button[aria-pressed=true] b{color:var(--mint)}
+.cases button:hover,.mode:hover{border-color:var(--green)}
+.explorer{background:white;display:grid;grid-template-columns:1fr 1fr;border-radius:13px;border:1px solid var(--line);overflow:hidden}
+.terminal,.results{padding:clamp(20px,3vw,35px);min-width:0}
+.terminal{background:#102339;color:white}
+.panelhead a{font-size:13px;color:#cee2ea}
+h3{font-size:clamp(23px,2.3vw,29px);margin:13px 0}
+.terminal p{color:#c7d7e6;font-size:16px;min-height:3.1em}
+.io{margin-top:18px}
+.io div{padding:12px 0;border-top:1px solid #34485e}
+.io div:last-child{padding-bottom:0}
+.io code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;font-weight:500}
+.io small{display:block;color:#b9cbde;font:12px var(--mono);margin-bottom:6px}
+.io .correct{color:var(--mint)}
+.io .wrong{color:#ffb1a5}
+.mode{display:flex;text-align:left;width:100%;justify-content:space-between;align-items:center;background:white;border:1px solid var(--line);margin-top:10px;padding:12px;border-radius:8px;gap:6px}
+.mode[aria-pressed=true]{border-color:var(--green);background:#eefcf6;box-shadow:inset 3px 0 0 var(--green)}
+.mode strong{display:block;font-size:16px}
+.mode small{display:block;font-size:13px;color:var(--slate)}
+.number{font-weight:bold;white-space:nowrap;font-size:15px;color:var(--green)}
+.missed{color:#973c2b}
+#detail{margin-top:17px;font-size:15px;color:var(--slate);line-height:1.5}
+.explain{font-size:14px;color:var(--slate);margin-top:15px}
+.summary{background:white;border-block:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin:30px 0}
+.stat{border-top:2px solid var(--ink);padding-top:12px}
+.stat strong{display:block;font-size:clamp(34px,4.5vw,52px);font-weight:720;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.stat span{font-size:16px;color:var(--slate)}
+.stat small{font-weight:650;font-size:16px}
+.summary p,.replay p{color:var(--slate);max-width:83ch}
+.replay{display:grid;grid-template-columns:.95fr 1.05fr;gap:6%;align-items:center}
+.shell{background:var(--ink);color:white;border-radius:12px;padding:22px;min-width:0}
+.shell .label{color:#bfd3e1}
+.shell button{background:var(--mint);color:var(--ink);border:0;border-radius:5px;padding:6px 11px;font-size:14px;font-weight:700}
+.shell pre{margin:17px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.9 var(--mono)}
+footer{border-top:1px solid var(--line);padding-block:24px;color:var(--slate);font-size:14px;flex-wrap:wrap}
+@media(max-width:1000px){.cases{grid-template-columns:repeat(3,1fr)}.hero{gap:3%}.chart{gap:7px 4px}.chart small{font-size:10px}.chart strong{font-size:12px}.chart i{height:32px}}
+@media(max-width:820px){.wrap{width:min(92%,640px)}.hero,.explorer,.replay{grid-template-columns:1fr;gap:0}.hero figure,.shell{margin-top:30px}.chart{grid-template-columns:1.7fr repeat(6,1fr)}.intro{font-size:17px}.stats{gap:13px}.stat small,.stat span{font-size:14px}.links{gap:16px}.terminal p{min-height:0}}
+@media(max-width:510px){nav{padding-block:14px}.brand{font-size:19px;gap:4px}.links a:first-child{display:none}h1{font-size:clamp(34px,9.1vw,45px)}.hero{padding-block:34px}.chart{grid-template-columns:90px repeat(6,1fr);gap:5px 3px}.chart small{font-size:9px}.chart strong{font-size:11px}.chart i{height:28px;font-size:14px}figure{padding:14px}figcaption{font-size:16px}.cases{grid-template-columns:1fr 1fr}.cases button{padding:13px;font-size:14px}.stats{grid-template-columns:1fr;gap:15px}.stat{display:grid;grid-template-columns:1fr auto;align-items:center;padding-top:9px}.stat strong{grid-row:1/3;grid-column:2}.stat small,.stat span{font-size:15px}.terminal,.results,.shell{padding:18px}.io code{font-size:14px}.mode strong{font-size:15px}.hero .label{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="top">
+<nav class="wrap" aria-label="Main navigation">
+<a class="brand" href="https://github.com/alebgl77/VerifyLoop"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 104" width="104" height="104" aria-hidden="true"><rect width="104" height="104" rx="22" fill="#0B192B"/><path d="M 81 25 A 37 37 0 1 0 88 55 M 88 55 L 78 66 M 88 55 L 96 70" fill="none" stroke="#61F2C3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M 34 49 L 47 62 L 73 34" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>VerifyLoop</a>
+<div class="links"><a href="#replay">Replay</a><a href="https://github.com/alebgl77/VerifyLoop/tree/main/study">Study files ↗</a></div>
+</nav>
+<header class="wrap hero">
+<div>
+<div class="label">Field notes / Study 01 · 04 Dec 2026</div>
+<h1>18 patches passed.<br><span>So we broke them.</span></h1>
+<p class="intro">Three OpenAI Codex sessions tackled the same six JavaScript tasks. Every first submission passed. We then introduced one deliberate fault per patch to see which checks would catch it.</p>
+<a class="cta" href="#explore">Explore the faults <span aria-hidden="true">↓</span></a>
+</div>
+<figure>
+<figcaption>Original submissions <span>18/18</span></figcaption>
+<div class="chart" role="img" aria-label="GPT-6.2 Astra, GPT-6.2 Sol and GPT-6.1 Terra each passed the visible tests, full suite and independent checks for all six tasks.">
+<span></span><small>Pay</small><small>Date</small><small>Text</small><small>CSV</small><small>Jobs</small><small>Time</small>
+<strong>GPT-6.2 Astra</strong><i></i><i></i><i></i><i></i><i></i><i></i>
+<strong>GPT-6.2 Sol</strong><i></i><i></i><i></i><i></i><i></i><i></i>
+<strong>GPT-6.1 Terra</strong><i></i><i></i><i></i><i></i><i></i><i></i>
+</div>
+<p>Each check mark means the patch passed the visible tests, full project suite and independent tests. No original patch needed a correction, so we observed no improvement in pass rate.</p>
+</figure>
+</header>
+</div>
+<main>
+<section class="wrap" id="explore">
+<div class="label">01 / Fault explorer</div>
+<h2>Would your tests catch it?</h2>
+<p class="lede">Pick a fault, then select a check to see how it responded. These are recorded results across three implementations per task. The examples illustrate the behavior without running code in your browser.</p>
+<div class="cases" role="group" aria-label="Seeded fault">
+<button data-key="money" aria-pressed="true"><b>01</b>Refunds</button>
+<button data-key="calendar" aria-pressed="false"><b>02</b>Calendar</button>
+<button data-key="search" aria-pressed="false"><b>03</b>Search</button>
+<button data-key="csv" aria-pressed="false"><b>04</b>CSV import</button>
+<button data-key="queue" aria-pressed="false"><b>05</b>Job queue</button>
+<button data-key="merge" aria-pressed="false"><b>06</b>Billing</button>
+</div>
+<div class="explorer">
+<div class="terminal" aria-live="polite">
+<div class="panelhead"><span class="label" id="caseNo">Seeded fault 01 / 06</span><a id="permalink" href="#money">Permalink ↗</a></div>
+<h3 id="fault">A refund creates negative zero</h3>
+<p id="why">Three people split a one-cent refund. Zero shares must stay positive. JavaScript can distinguish −0 from 0 even when they look identical on a receipt.</p>
+<div class="io">
+<div><small>Example call</small><code id="input">allocate(-1, [0, 1, 1])</code></div>
+<div><small>Expected</small><code id="expected" class="correct">[0, -1, 0]</code></div>
+<div><small>After fault injection</small><code id="actual" class="wrong">[-0, -1, -0]</code></div>
+</div>
+</div>
+<div class="results">
+<div class="label">Faults caught / 3 implementations</div>
+<div role="group" aria-label="Check details">
+<button class="mode" aria-pressed="false"><span><strong>Smoke tests</strong><small>Run via npm or VerifyLoop</small></span><span class="number missed">0 / 3</span></button>
+<button class="mode" aria-pressed="false"><span><strong>Plain npm</strong><small>Smoke + acceptance tests</small></span><span class="number">3 / 3</span></button>
+<button class="mode" aria-pressed="true"><span><strong>VerifyLoop</strong><small>Same suite at the end of a turn</small></span><span class="number">3 / 3</span></button>
+</div>
+<p id="detail" aria-live="polite">The full suite failed. VerifyLoop blocked the simulated stop and asked the agent for a correction. The study recorded the request without running another model turn on seeded faults.</p>
+</div>
+</div>
+<noscript>The interactive selector needs JavaScript. The study files include all six examples and the replay script.</noscript>
+<p class="explain">We selected these six fault types to exercise known acceptance tests. Each appears in three implementations. None came from the original agent submissions.</p>
+</section>
+<div class="summary"><section class="wrap">
+<div class="label">02 / What changed</div>
+<h2>Same tests. Same detection.</h2>
+<p>With only the smoke tests, both npm and VerifyLoop accepted all 18 faulty patches. The independent tests rejected all 18. Once we added the acceptance tests, npm caught every fault and VerifyLoop turned each failure into a request to continue.</p>
+<div class="stats">
+<div class="stat"><small>Smoke tests</small><strong>0/18</strong><span>Seeded faults detected</span></div>
+<div class="stat"><small>Plain npm</small><strong>18/18</strong><span>Seeded faults detected</span></div>
+<div class="stat"><small>VerifyLoop</small><strong>18/18</strong><span>Correction requests issued</span></div>
+</div>
+<p>Each requested model received six synthetic tasks in a single batch. AI agents wrote the tests. The replay uses saved code, real Git and npm, and simulated hook events. With only six distinct problems and one run per pairing, these results cannot rank models or predict how often agents make mistakes.</p>
+</section></div>
+<section class="wrap replay" id="replay">
+<div>
+<div class="label">03 / Reproduce the study</div>
+<h2>Check the numbers.</h2>
+<p>Use Node.js 22.13 or later, npm and Git. Review the <a href="https://github.com/alebgl77/VerifyLoop/blob/main/study/protocol.md">protocol</a> and <a href="https://github.com/alebgl77/VerifyLoop/tree/main/study">saved patches</a> first. The replay executes local code and checks 54 observations against the <a href="https://github.com/alebgl77/VerifyLoop/blob/main/study/results.json">recorded results</a>. No model account is needed.</p>
+</div>
+<div class="shell">
+<div class="panelhead"><span class="label">Terminal</span><button id="copy" aria-live="polite">Copy commands</button></div>
+<pre><code id="commands">git clone https://github.com/alebgl77/VerifyLoop.git
+cd VerifyLoop
+node study/replay.mjs</code></pre>
+</div>
+</section>
+</main>
+<footer class="wrap"><a href="https://github.com/alebgl77/VerifyLoop">VerifyLoop on GitHub ↗</a><span>Independent project · No analytics or tracking scripts</span></footer>
+<script>
+const faults = {
+  money: ['A refund creates negative zero', 'Three people split a one-cent refund. Zero shares must stay positive. JavaScript can distinguish −0 from 0 even when they look identical on a receipt.', 'allocate(-1, [0, 1, 1])', '[0, -1, 0]', '[-0, -1, -0]', 'The two smoke examples leave every participant with a nonzero share. Neither reveals a negative zero.', 'The acceptance suite checks the sign of every zero share in a one-cent refund.'],
+  calendar: ['Year 0001 jumps to 1901', 'Adding zero months should leave the date alone. The injected change rewrites years below 100 as dates in the 1900s.', 'shiftMonth("0001-01-01", 0)', '"0001-01-01"', '"1901-01-01"', 'The visible dates never produce a year below 100. The century error stays hidden.', 'The acceptance suite includes year 0001 and checks the full four-digit year.'],
+  search: ['The highlight ends too early', 'The original text has an e followed by a combining accent. Normalizing it to one character before measuring the span loses a UTF-16 code unit.', 'highlight("Cafe\\u0301", "CAFÉ")', '[[0, 5]]', '[[0, 4]]', 'The visible examples do not expose the change in offset caused by composing the accent.', 'The acceptance suite checks offsets in the original string, including decomposed accents.'],
+  csv: ['A character vanishes on import', 'The parser must preserve a leading byte order mark. Stripping it changes the first field even though the header can look identical on screen.', 'parseRows(["\\uFEFFid,name"])', '[["\\uFEFFid", "name"]]', '[["id", "name"]]', 'The visible inputs have no leading byte order mark, so removing one has no visible effect.', 'The acceptance suite checks that the first field preserves the leading byte order mark across chunk boundaries.'],
+  queue: ['A zero limit releases a job', 'A worker asks for zero jobs. The injected default treats zero as missing and returns the ready job. Here, job is a queued item due at time 10.', 'readyJobs([job], 10, 0)', '[]', '[job]', 'The visible examples never ask for zero jobs with work pending. A default of ten goes unnoticed.', 'The acceptance suite checks every limit starting at zero for queues with ready jobs.'],
+  merge: ['Invalid billing data disappears', 'The pause ends before it starts. The billing routine must reject reversed intervals, even when there are no billable windows.', 'billable([], [[2, 1]])', 'throws RangeError', '[]', 'Valid intervals behave the same even when the implementation silently discards reversed periods.', 'The acceptance suite expects a RangeError for reversed intervals, even in an empty billing period.']
+}
+const byId = id => document.getElementById(id)
+const choices = [...document.querySelectorAll('[data-key]')]
+const modes = [...document.querySelectorAll('.mode')]
+let selected = 'money', mode = 2
+function describe() {
+  modes.forEach((button, i) => button.setAttribute('aria-pressed', String(i === mode)))
+  byId('detail').textContent = mode === 0 ? faults[selected][5] : faults[selected][6] +
+    (mode === 1 ? ' Running npm directly returned a failure. The operator decides what to do next.' : ' VerifyLoop blocked the simulated stop and requested a correction. We recorded the request without running another model turn on seeded faults.')
+}
+function choose(key) {
+  const index = choices.findIndex(button => button.dataset.key === key)
+  if (index < 0) return
+  selected = key
+  choices.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)))
+  byId('caseNo').textContent = 'Seeded fault 0' + (index + 1) + ' / 06'
+  byId('permalink').href = '#' + key
+  const fields = ['fault', 'why', 'input', 'expected', 'actual']
+  fields.forEach((id, i) => byId(id).textContent = faults[key][i])
+  describe()
+}
+function viaLink() {
+  const key = location.hash.slice(1)
+  if (!Object.hasOwn(faults, key)) return
+  choose(key)
+  byId('explore').scrollIntoView()
+}
+choices.forEach(button => button.addEventListener('click', () => {
+  choose(button.dataset.key)
+  if (location.protocol === 'https:' || location.protocol === 'http:') history.replaceState(null, '', '#' + selected)
+}))
+modes.forEach((button, index) => button.addEventListener('click', () => { mode = index; describe() }))
+window.addEventListener('hashchange', viaLink)
+viaLink()
+let timer
+byId('copy').addEventListener('click', async event => {
+  const button = event.currentTarget
+  try {
+    await navigator.clipboard.writeText(byId('commands').textContent)
+    button.textContent = 'Copied ✓'
+  } catch {
+    const range = document.createRange()
+    range.selectNodeContents(byId('commands'))
+    const selection = window.getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+    button.textContent = 'Select and copy'
+  }
+  clearTimeout(timer)
+  timer = setTimeout(() => button.textContent = 'Copy commands', 3000)
+})
+</script>
+</body>
+</html>
