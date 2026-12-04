@@ -33,3 +33,6 @@ jobs:
       - name: Check the hook decision scenarios
         if: matrix.os == 'ubuntu-latest' && matrix.node == 24
         run: node benchmark.mjs
+      - name: Replay the three-agent study against published observations
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+        run: node study/replay.mjs > study-replay.json
