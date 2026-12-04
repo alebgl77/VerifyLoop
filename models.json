@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "reviewedOn": "2026-12-04",
+  "description": "Examples of local report labels and provider identifiers. These entries do not configure model access, routing or effort.",
+  "models": [
+    {
+      "agent": "claude-code",
+      "model": "Claude Fable 5.2 (max)",
+      "provider": "Anthropic",
+      "identifier": "claude-fable-5-2",
+      "scope": "Claude API",
+      "source": "https://platform.claude.com/docs/en/models/overview"
+    },
+    {
+      "agent": "codex",
+      "model": "GPT-6.2 Astra (max)",
+      "provider": "OpenAI",
+      "identifier": "gpt-6.2-astra",
+      "scope": "OpenAI API",
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-astra"
+    },
+    {
+      "agent": "gemini-cli",
+      "model": "Gemini 4 Neon (xhigh)",
+      "provider": "Google",
+      "identifier": "gemini-4-neon",
+      "scope": "Gemini API",
+      "source": "https://aistudio.google.com/docs/models"
+    },
+    {
+      "agent": "gemini-cli",
+      "model": "Gemini 4 Carbon (high)",
+      "provider": "Google",
+      "identifier": "gemini-4-carbon",
+      "scope": "Gemini API",
+      "source": "https://aistudio.google.com/docs/models"
+    },
+    {
+      "agent": "claude-code",
+      "model": "Claude Opus 5.5 (max)",
+      "provider": "Anthropic",
+      "identifier": "claude-opus-5-5",
+      "scope": "Claude API",
+      "source": "https://platform.claude.com/docs/en/models/overview"
+    },
+    {
+      "agent": "codex",
+      "model": "GPT-6.2 Sol (max)",
+      "provider": "OpenAI",
+      "identifier": "gpt-6.2-sol",
+      "scope": "OpenAI API",
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol"
+    },
+    {
+      "agent": "claude-code",
+      "model": "Claude Sonnet 5.5 (max)",
+      "provider": "Anthropic",
+      "identifier": "claude-sonnet-5-5",
+      "scope": "Claude API",
+      "source": "https://platform.claude.com/docs/en/models/overview"
+    },
+    {
+      "agent": "gemini-cli",
+      "model": "Gemini 4 Hydrogen (xhigh)",
+      "provider": "Google",
+      "identifier": "gemini-4-hydrogen",
+      "scope": "Gemini API",
+      "source": "https://aistudio.google.com/docs/models"
+    },
+    {
+      "agent": "codex",
+      "model": "GPT-6.1 Terra (max)",
+      "provider": "OpenAI",
+      "identifier": "gpt-6.1-terra",
+      "scope": "OpenAI API",
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra"
+    },
+    {
+      "agent": "muse-code",
+      "model": "Muse Wonder Full (max)",
+      "provider": "Meta",
+      "identifier": "muse-wonder-full-1.0",
+      "scope": "Muse Code subscription. Public Model API access unconfirmed.",
+      "source": "https://dev.meta.ai/models/muse-wonder"
+    },
+    {
+      "agent": "kimi-code",
+      "model": "Kimi K3.1 Pro",
+      "provider": "Moonshot AI",
+      "identifier": "k3.1-pro",
+      "scope": "Kimi Code endpoint",
+      "source": "https://www.kimi.com/code/docs/en/kimi-code/models"
+    },
+    {
+      "agent": "muse-code",
+      "model": "Muse Wonder (max)",
+      "provider": "Meta",
+      "identifier": "muse-wonder-1.0",
+      "scope": "Meta Model API and Muse Code",
+      "source": "https://dev.meta.ai/models/muse-wonder"
+    },
+    {
+      "agent": "qwen-code",
+      "model": "Qwen4 Max",
+      "provider": "Alibaba Cloud",
+      "identifier": "qwen4-max",
+      "scope": "Model Studio, listed as Qwen4-Max",
+      "source": "https://www.alibabacloud.com/help/en/model-studio/qwen4-max"
+    }
+  ]
+}

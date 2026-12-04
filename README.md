@@ -1,2 +1,104 @@
+![VerifyLoop — Run real checks after AI edits. Edit, fail, fix and pass.](assets/overview.svg)
+
 # VerifyLoop
-Run real project checks after AI edits. Git-aware verification for Claude Code, Codex CLI and Gemini CLI, plus a standalone CLI with local HTML reports. Zero runtime dependencies.
+
+**Did the agent actually fix it?** VerifyLoop runs your project's checks on the files the agent changed. It can ask for a correction after a failed test and stops retrying if nothing changes.
+
+[![CI](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml/badge.svg)](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml) · [Agent setup](docs/ADAPTERS.md) · [Model catalog](docs/MODELS.md) · [Architecture](docs/ENGINE.md) · [Benchmark](docs/BENCHMARK.md) · [Français](README.fr.md)
+
+## See a real failure in under a minute
+
+```sh
+git clone https://github.com/alebgl77/VerifyLoop.git
+cd VerifyLoop
+node verifyloop.mjs demo
+```
+
+![Demo of a local addition test. The broken implementation returns minus one, then the corrected implementation returns five.](assets/demo.gif)
+
+The demo creates a disposable Git repository, runs a failing Node assertion, fixes the arithmetic and reruns the test. The demo script supplies the fix. No API key, package installation or model session is required. Use **Node.js 22.13+**, Git 2.31+ and npm.
+
+## Choose your coding agent
+
+![Model families and providers, from left to right Claude, GPT, Gemini, Muse, Kimi and Qwen](assets/providers.svg)
+
+| Client | Integration | Correction requests |
+| --- | --- | --- |
+| [Claude Code](#install-the-claude-code-hooks) | Project hooks and a functional verification skill | Up to two |
+| [Codex CLI](docs/ADAPTERS.md#codex-cli) | UserPromptSubmit and Stop adapter | Up to two |
+| [Gemini CLI](docs/ADAPTERS.md#gemini-cli) | BeforeAgent and AfterAgent adapter | Up to two |
+| [Muse Code](docs/ADAPTERS.md#muse-code) | Explicit headless run followed by a local check | Manual |
+| [Kimi Code CLI](docs/ADAPTERS.md#kimi-code-cli) | User hooks scoped to one trusted checkout | One |
+| [Qwen Code](docs/ADAPTERS.md#qwen-code) | UserPromptSubmit and Stop adapter | Up to two |
+| Any other client | Run the standalone CLI after editing | Manual |
+
+The integration point is the coding client. The [13 model labels](docs/MODELS.md) identify runs in reports. They do not select a provider or set reasoning effort. Tests use simulated host events and a local Muse process fixture. We have not certified authenticated sessions with these providers.
+
+## Check your own project
+
+In a trusted project with an initial Git commit, define a fast, noninteractive command in the root `package.json`. This example assumes the project already has type checking and unit tests.
+
+```json
+{
+  "scripts": {
+    "verify:quick": "npm run typecheck && npm run test:unit"
+  }
+}
+```
+
+Make sure the command fails when an assertion breaks. Avoid watch mode and commands that rewrite sources. Run the following from your project root, replacing the path with the location of your VerifyLoop clone.
+
+```sh
+node /opt/VerifyLoop/verifyloop.mjs doctor
+node /opt/VerifyLoop/verifyloop.mjs check --agent codex --model "GPT-6.2 Astra (max)" --report ../verifyloop-report.html
+```
+
+The optional report is a self-contained HTML file with the command result, duration, commit prefix and before/after fingerprints. Choose a new filename in an existing folder. Keep sensitive information out of the labels. The verifier discards raw logs. Run `npm run verify:quick` directly for details.
+
+| CLI exit | Result | Action |
+| --- | --- | --- |
+| `0` | **PASS** | The command succeeded on a stable working tree. Check the user journey and the commit separately. |
+| `1` | **FAIL** | Inspect the failing assertion, correct the cause and rerun it. |
+| `2` | **UNVERIFIED** | Review prerequisites, partial staging, timeouts or a changed snapshot. |
+
+## Install the Claude Code hooks
+
+```sh
+node /opt/VerifyLoop/verifyloop.mjs init
+node /opt/VerifyLoop/verifyloop.mjs init --apply
+```
+
+The first command previews the changes. The second merges hook entries into `.claude/settings.json` and installs the engine and [check-project skill](.claude/skills/check-project/SKILL.md). It leaves the project's npm scripts, permissions and `CLAUDE.md` alone. Review the diff, restart Claude Code and inspect `/hooks` and `/skills`. You can merge the [suggested instructions](CLAUDE.md) separately.
+
+For a functional check, try the following request in a project with a customer filter.
+
+> /check-project Select a customer, reload the page and confirm the filter persists. Clear the filter and verify the full list returns. Report the observed rows and relevant console errors.
+
+## How the loop works
+
+![A failed check requests a correction. Only a new state gets a fresh run.](docs/diagrams/retry-sequence.svg)
+
+1. Record the starting Git state, including existing edits.
+2. At the end of a turn, skip the npm command if the fingerprint matches the baseline.
+3. For an eligible change, run `npm run verify:quick` and compare the state again.
+4. On a normal failure, request a correction within the host's retry budget. On ambiguous results, withhold a pass.
+
+A read-only turn still runs Node and Git. Verification itself makes no model calls. A host retry or an explicit Muse run can consume tokens. Hooks run local project code with your permissions. Review scripts and their dependencies first. An interrupted hook can produce no result. Require independent CI on the candidate commit.
+
+[Full decision tree, session handling and known limits](docs/ENGINE.md) · [Editable architecture diagrams](docs/diagrams/verification-loops.drawio)
+
+## Reproduce the checks
+
+```sh
+npm test
+node benchmark.mjs
+node benchmark.mjs --json
+```
+
+The [benchmark](docs/BENCHMARK.md) covers 16 scenarios, including stale passes, unchanged failures, partial staging and source mutations. A matching benchmark run observes 24 Stop events and 15 actual check starts. It measures hook decisions. It does not rank models or estimate productivity gains.
+
+The [CI matrix](.github/workflows/verify.yml) targets Linux, macOS and Windows on Node 22 and 24. See [Actions](https://github.com/alebgl77/VerifyLoop/actions) for actual results. The repository runs from source and has no third-party runtime dependencies.
+
+## Rights and attribution
+
+No license has been granted for the project code. The [third-party icon notice](assets/NOTICE.md) applies separately to the provider artwork. Provider names and logos identify the tools discussed here. VerifyLoop is independent of those providers.
