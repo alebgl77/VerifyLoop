@@ -2,7 +2,7 @@
 // VerifyLoop runs a project's own checks. It never calls an AI provider.
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync,
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync,
   renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -36,7 +36,10 @@ function git(cwd, ...args) {
   } catch { throw new Notice('Git command failed. Use a Git repository with an initial commit.'); }
 }
 function rootOnly(cwd) {
-  requireThat(realpathSync(git(cwd,'rev-parse','--show-toplevel').trimEnd()) === realpathSync(cwd),
+  // Git for Windows can expand short directory names and change path casing.
+  // Ask Git about the checkout position instead of comparing path strings.
+  requireThat(git(cwd,'rev-parse','--is-inside-work-tree').trim() === 'true' &&
+    git(cwd,'rev-parse','--show-prefix').trimEnd() === '',
     'Run VerifyLoop from the Git repository root.');
   git(cwd,'rev-parse','--verify','HEAD');
 }
