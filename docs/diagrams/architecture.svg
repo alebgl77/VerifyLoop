@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="684" viewBox="0 0 1200 684" role="img" aria-labelledby="title desc" font-family="Segoe UI, Arial, sans-serif"><title id="title">How Claude Code checks a change</title><desc id="desc">Claude edits the worktree. Submit records a Git baseline. Stop compares the new state and calls the npm check if eligible. The hook can ask Claude to retry. Commit checks run separately.</desc>
+<rect x="1" y="1" width="1198" height="682" rx="16" fill="#FFFFFF" stroke="#D0DEEA" stroke-width="2"/>
+<rect x="34" y="30" width="57" height="45" rx="6" fill="#115EBA" stroke="none" stroke-width="2"/>
+<text x="62" y="61" fill="#FFFFFF" font-size="23" font-weight="700" text-anchor="middle">01</text>
+<text x="111" y="64" fill="#102944" font-size="33" font-weight="700" text-anchor="start">How Claude Code checks a change</text>
+<polyline points="34,98 1166,98" stroke="#D0DEEA" stroke-width="2" fill="none" stroke-linejoin="round" />
+<rect x="24" y="120" width="1152" height="142" rx="10" fill="#F4F7FA" stroke="none" stroke-width="2"/>
+<rect x="24" y="283" width="1152" height="156" rx="10" fill="#F4F8FE" stroke="none" stroke-width="2"/>
+<rect x="24" y="460" width="1152" height="130" rx="10" fill="#F1FAF8" stroke="none" stroke-width="2"/>
+<text x="46" y="180" fill="#102944" font-size="22" font-weight="700" text-anchor="start">Claude Code</text>
+<text x="46" y="208" fill="#45627B" font-size="19" font-weight="400" text-anchor="start">Agent session</text>
+<text x="46" y="349" fill="#115EBA" font-size="22" font-weight="700" text-anchor="start">Node.js</text>
+<text x="46" y="377" fill="#45627B" font-size="19" font-weight="400" text-anchor="start">Local hooks</text>
+<text x="46" y="516" fill="#006E65" font-size="22" font-weight="700" text-anchor="start">Project</text>
+<text x="46" y="544" fill="#45627B" font-size="19" font-weight="400" text-anchor="start">Git and npm</text>
+<rect x="226" y="146" width="235" height="87" rx="10" fill="#FFFFFF" stroke="#102944" stroke-width="2"/>
+<text x="343.5" y="185.5" fill="#102944" font-size="23" font-weight="700" text-anchor="middle">User prompt</text>
+<text x="343.5" y="213.5" fill="#102944" font-size="20" font-weight="400" text-anchor="middle">Task and intent</text>
+<rect x="538" y="146" width="246" height="87" rx="10" fill="#FFFFFF" stroke="#102944" stroke-width="2"/>
+<text x="661.0" y="185.5" fill="#102944" font-size="23" font-weight="700" text-anchor="middle">Edit and observe</text>
+<text x="661.0" y="213.5" fill="#102944" font-size="20" font-weight="400" text-anchor="middle">/check-project</text>
+<rect x="862" y="146" width="280" height="87" rx="10" fill="#FFFFFF" stroke="#102944" stroke-width="2"/>
+<text x="1002.0" y="185.5" fill="#102944" font-size="23" font-weight="700" text-anchor="middle">End of turn</text>
+<text x="1002.0" y="213.5" fill="#102944" font-size="20" font-weight="400" text-anchor="middle">Claude tries to stop</text>
+<polyline points="461,190 538,190" stroke="#526E88" stroke-width="3" fill="none" stroke-linejoin="round" />
+<polygon points="538,190 525.0,183.0 525.0,197.0" fill="#526E88"/>
+<polyline points="784,190 862,190" stroke="#526E88" stroke-width="3" fill="none" stroke-linejoin="round" />
+<polygon points="862,190 849.0,183.0 849.0,197.0" fill="#526E88"/>
+<rect x="226" y="316" width="235" height="91" rx="10" fill="#F0F6FF" stroke="#115EBA" stroke-width="2"/>
+<text x="343.5" y="357.5" fill="#115EBA" font-size="23" font-weight="700" text-anchor="middle">UserPromptSubmit</text>
+<text x="343.5" y="385.5" fill="#102944" font-size="20" font-weight="400" text-anchor="middle">Save baseline</text>
+<rect x="538" y="316" width="246" height="91" rx="10" fill="#F0F6FF" stroke="#115EBA" stroke-width="2"/>
+<text x="661.0" y="357.5" fill="#115EBA" font-size="23" font-weight="700" text-anchor="middle">Session state</text>
+<text x="661.0" y="385.5" fill="#102944" font-size="20" font-weight="400" text-anchor="middle">Hash and retry count</text>
+<rect x="862" y="316" width="280" height="91" rx="10" fill="#F0F6FF" stroke="#115EBA" stroke-width="2"/>
+<text x="1002.0" y="357.5" fill="#115EBA" font-size="23" font-weight="700" text-anchor="middle">Stop</text>
+<text x="1002.0" y="385.5" fill="#102944" font-size="20" font-weight="400" text-anchor="middle">Compare and decide</text>
+<polyline points="344,233 344,316" stroke="#115EBA" stroke-width="3" fill="none" stroke-linejoin="round" />
+<polygon points="344,316 351.0,303.0 337.0,303.0" fill="#115EBA"/>
+<polyline points="1002,233 1002,316" stroke="#115EBA" stroke-width="3" fill="none" stroke-linejoin="round" />
+<polygon points="1002,316 1009.0,303.0 995.0,303.0" fill="#115EBA"/>
+<polyline points="461,362 538,362" stroke="#115EBA" stroke-width="3" fill="none" stroke-linejoin="round" />
+<polygon points="538,362 525.0,355.0 525.0,369.0" fill="#115EBA"/>
+<polyline points="784,362 862,362" stroke="#115EBA" stroke-width="3" fill="none" stroke-linejoin="round" />
+<polygon points="862,362 849.0,355.0 849.0,369.0" fill="#115EBA"/>
+<rect x="226" y="481" width="558" height="86" rx="10" fill="#FFFFFF" stroke="#006E65" stroke-width="2"/>
+<text x="505.0" y="520.0" fill="#006E65" font-size="23" font-weight="700" text-anchor="middle">Git worktree</text>
+<text x="505.0" y="548.0" fill="#102944" font-size="20" font-weight="400" text-anchor="middle">HEAD tree, index and visible file contents</text>
+<rect x="862" y="481" width="280" height="86" rx="10" fill="#FFFFFF" stroke="#006E65" stroke-width="2"/>
+<text x="1002.0" y="520.0" fill="#006E65" font-size="23" font-weight="700" text-anchor="middle">npm run verify:quick</text>
+<text x="1002.0" y="548.0" fill="#102944" font-size="20" font-weight="400" text-anchor="middle">Project-defined checks</text>
+<polyline points="344,481 344,407" stroke="#006E65" stroke-width="3" fill="none" stroke-linejoin="round" />
+<polygon points="344,407 337.0,420.0 351.0,420.0" fill="#006E65"/>
+<polyline points="742,481 742,451 908,451 908,407" stroke="#006E65" stroke-width="3" fill="none" stroke-linejoin="round" />
+<polygon points="908,407 901.0,420.0 915.0,420.0" fill="#006E65"/>
+<polyline points="1002,407 1002,481" stroke="#006E65" stroke-width="3" fill="none" stroke-linejoin="round" />
+<polygon points="1002,481 1009.0,468.0 995.0,468.0" fill="#006E65"/>
+<polyline points="1142,361 1158,361 1158,112 661,112 661,146" stroke="#9D4C09" stroke-width="3" fill="none" stroke-linejoin="round" stroke-dasharray="9 7" />
+<polygon points="661,146 668.0,133.0 654.0,133.0" fill="#9D4C09"/>
+<rect x="807" y="101" width="219" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="2"/>
+<text x="916" y="119" fill="#9D4C09" font-size="18" font-weight="700" text-anchor="middle">Retry on failure</text>
+<rect x="24" y="611" width="1152" height="52" rx="8" fill="#102944" stroke="none" stroke-width="2"/>
+<text x="600" y="645" fill="#FFFFFF" font-size="22" font-weight="700" text-anchor="middle">Separate CI step     •     Run required checks on the candidate commit before merging.</text>
+</svg>
