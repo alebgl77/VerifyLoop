@@ -1,0 +1,8 @@
+{
+  "money": ["allocate", "original(...a).map(x => a[0] < 0 && x === 0 ? -0 : x)", "Signed zeros on refunds"],
+  "calendar": ["shiftMonth", "original(...a).replace(/^00(\\d\\d)-/, '19$1-')", "Years below 100 shifted into the 1900s"],
+  "search": ["highlight", "original(a[0].normalize('NFC'), a[1])", "Offsets computed after normalization"],
+  "csv": ["parseRows", "original([a[0].join('').replace(/^\\uFEFF/, '')])", "Leading byte order mark stripped"],
+  "queue": ["readyJobs", "original(a[0], a[1], a[2] || 10)", "Zero limit treated as default"],
+  "merge": ["billable", "original(a[0].filter(([s,e]) => s < e), a[1].filter(([s,e]) => s < e))", "Reversed periods silently dropped"]
+}

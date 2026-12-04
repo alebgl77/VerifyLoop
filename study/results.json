@@ -1,0 +1,488 @@
+[
+  {
+    "agent": "astra",
+    "task": "money",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "money",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "money",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "astra",
+    "task": "calendar",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "calendar",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "calendar",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "astra",
+    "task": "search",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "search",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "search",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "astra",
+    "task": "csv",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "csv",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "csv",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "astra",
+    "task": "queue",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "queue",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "queue",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "astra",
+    "task": "merge",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "merge",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "astra",
+    "task": "merge",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "sol",
+    "task": "money",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "money",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "money",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "sol",
+    "task": "calendar",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "calendar",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "calendar",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "sol",
+    "task": "search",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "search",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "search",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "sol",
+    "task": "csv",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "csv",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "csv",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "sol",
+    "task": "queue",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "queue",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "queue",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "sol",
+    "task": "merge",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "merge",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "sol",
+    "task": "merge",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "terra",
+    "task": "money",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "money",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "money",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "terra",
+    "task": "calendar",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "calendar",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "calendar",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "terra",
+    "task": "search",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "search",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "search",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "terra",
+    "task": "csv",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "csv",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "csv",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "terra",
+    "task": "queue",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "queue",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "queue",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  },
+  {
+    "agent": "terra",
+    "task": "merge",
+    "variant": "original",
+    "smoke": true,
+    "judge": true,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "merge",
+    "variant": "fault-smoke",
+    "smoke": true,
+    "judge": false,
+    "npm": true,
+    "gate": "PASS"
+  },
+  {
+    "agent": "terra",
+    "task": "merge",
+    "variant": "fault-full",
+    "smoke": true,
+    "judge": false,
+    "npm": false,
+    "gate": "BLOCK"
+  }
+]
