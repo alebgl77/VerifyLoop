@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync,mkdirSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
+
+const cli = fileURLToPath(new URL('../verifyloop.mjs',import.meta.url));
+function fixture(t) {
+  const cwd=mkdtempSync(join(tmpdir(),'VerifyLoop target '));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  const env={...process.env};
+  for (const k of ['GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_COMMON_DIR','VERIFY_QUICK_TIMEOUT_MS']) delete env[k];
+  const path=name=>join(cwd,name);
+  const read=name=>readFileSync(path(name),'utf8');
+  const write=(name,value)=>writeFileSync(path(name),value);
+  const git=(...args)=>execFileSync('git',args,{cwd,env,stdio:'pipe'});
+  const run=(args,extra={})=>{
+    const p=spawnSync(process.execPath,[cli,...args],{cwd,env:{...env,...extra},timeout:30000,encoding:'utf8'});
+    assert.ifError(p.error);
+    return {code:p.status,output:p.stdout+p.stderr};
+  };
+  git('init','-q');
+  write('package.json',JSON.stringify({private:true,scripts:{'verify:quick':'node check.mjs'}}));
+  write('check.mjs',"console.log('private child output'); console.error('hidden error detail');");
+  git('add','.');
+  git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','-c','commit.gpgSign=false','commit','-qm','Fixture');
+  return {cwd,path,read,write,git,run};
+}
+
+test('doctor checks prerequisites without running the target script',t=>{
+  const f=fixture(t);
+  f.write('check.mjs',"import {writeFileSync} from 'node:fs'; writeFileSync('ran','true');");
+  assert.equal(f.run(['doctor']).code,0);
+  assert.equal(existsSync(f.path('ran')),false);
+});
+
+test('check runs from a separate project and reports escaped labels without logs',t=>{
+  const f=fixture(t);
+  const r=f.run(['check','--report','check.html','--agent','<script>unsafe</script>','--model','A & B']);
+  assert.equal(r.code,0,r.output);
+  const html=f.read('check.html');
+  assert.match(html,/<h1>PASS<\/h1>/);
+  assert.match(html,/&lt;script&gt;unsafe&lt;\/script&gt;/);
+  assert.match(html,/A &amp; B/);
+  assert.doesNotMatch(html+r.output,/private child output|hidden error detail|<script>/);
+  assert.ok(!html.includes(f.cwd));
+});
+
+test('check returns 1 on failure and includes the npm exit code in its report',t=>{
+  const f=fixture(t);
+  f.write('check.mjs','process.exitCode=7;');
+  const r=f.run(['check','--report','failure.html']);
+  assert.equal(r.code,1,r.output);
+  assert.match(f.read('failure.html'),/<h1>FAIL<\/h1>/);
+  assert.match(f.read('failure.html'),/npm exit code<\/dt><dd>7/);
+});
+
+test('check and doctor reject a missing verify:quick script',t=>{
+  const f=fixture(t);
+  f.write('package.json','{}');
+  assert.equal(f.run(['doctor']).code,2);
+  assert.equal(f.run(['check','--report','missing.html']).code,2);
+  assert.match(f.read('missing.html'),/<h1>UNVERIFIED<\/h1>/);
+});
+
+test('check refuses to overwrite an existing report',t=>{
+  const f=fixture(t);
+  f.write('old.html','original');
+  assert.equal(f.run(['check','--report','old.html']).code,2);
+  assert.equal(f.read('old.html'),'original');
+});
+
+test('a mutation during a successful command prevents a pass',t=>{
+  const f=fixture(t);
+  f.write('check.mjs',"import {writeFileSync} from 'node:fs'; writeFileSync('new.txt','mutation');");
+  const r=f.run(['check']);
+  assert.equal(r.code,2,r.output);
+  assert.match(r.output,/changed during/);
+});
+
+test('a partial staging mismatch prevents a pass',t=>{
+  const f=fixture(t);
+  f.write('item','staged');
+  f.git('add','item');
+  f.write('item','local');
+  const r=f.run(['check']);
+  assert.equal(r.code,2,r.output);
+  assert.match(r.output,/partially staged/);
+});
+
+test('check enforces a shorter configured timeout',t=>{
+  const f=fixture(t);
+  f.write('check.mjs','setTimeout(()=>{},20000);');
+  const r=f.run(['check'],{VERIFY_QUICK_TIMEOUT_MS:'1000'});
+  assert.equal(r.code,2,r.output);
+  assert.match(r.output,/timed out/);
+});
+
+test('demo exercises a real failing then passing test without changing the target',t=>{
+  const f=fixture(t);
+  const before=readdirSync(f.cwd);
+  const r=f.run(['demo']);
+  assert.equal(r.code,0,r.output);
+  assert.match(r.output,/FAIL[\s\S]*PASS/);
+  assert.deepEqual(readdirSync(f.cwd),before);
+  assert.equal(f.git('status','--porcelain').length,0);
+});
+
+test('init previews by default, merges hooks on apply and is idempotent',t=>{
+  const f=fixture(t);
+  const file='.claude/settings.json';
+  mkdirSync(f.path('.claude'));
+  const first={hooks:[{type:'command',command:'existing'}]};
+  const previous={permissions:{allow:['Read']},hooks:{Stop:[first]}};
+  f.write(file,JSON.stringify(previous));
+  assert.equal(f.run(['init']).code,0);
+  assert.equal(f.read(file),JSON.stringify(previous));
+  assert.equal(existsSync(f.path('.claude/scripts/loop.mjs')),false);
+  const r=f.run(['init','--apply']);
+  assert.equal(r.code,0,r.output);
+  const after=f.read(file);
+  const config=JSON.parse(after);
+  assert.deepEqual(config.permissions,previous.permissions);
+  assert.deepEqual(config.hooks.Stop[0],first);
+  assert.equal(config.hooks.Stop.length,2);
+  assert.equal(config.hooks.UserPromptSubmit.length,1);
+  assert.ok(existsSync(f.path('.claude/skills/check-project/SKILL.md')));
+  assert.ok(existsSync(f.path('.claude/scripts/loop.mjs')));
+  assert.equal(f.run(['init','--apply']).code,0);
+  assert.equal(f.read(file),after);
+});
+
+test('init preserves a conflicting local file and creates no other files',t=>{
+  const f=fixture(t);
+  mkdirSync(f.path('.claude/scripts'),{recursive:true});
+  f.write('.claude/scripts/loop.mjs','local contents');
+  assert.equal(f.run(['init','--apply']).code,2);
+  assert.equal(f.read('.claude/scripts/loop.mjs'),'local contents');
+  assert.equal(existsSync(f.path('.claude/settings.json')),false);
+});
+
+test('init refuses invalid JSON without partially installing a hook',t=>{
+  const f=fixture(t);
+  mkdirSync(f.path('.claude'));
+  f.write('.claude/settings.json','{');
+  assert.equal(f.run(['init','--apply']).code,2);
+  assert.equal(f.read('.claude/settings.json'),'{');
+  assert.equal(existsSync(f.path('.claude/scripts/loop.mjs')),false);
+});
