@@ -149,3 +149,13 @@ test('init refuses invalid JSON without partially installing a hook',t=>{
   assert.equal(f.read('.claude/settings.json'),'{');
   assert.equal(existsSync(f.path('.claude/scripts/loop.mjs')),false);
 });
+
+test('doctor rejects a nested directory even when it contains a package.json',t=>{
+  const f=fixture(t);
+  const sub=f.path('nested folder');
+  mkdirSync(sub);
+  writeFileSync(join(sub,'package.json'),f.read('package.json'));
+  const r=spawnSync(process.execPath,[cli,'doctor'],{cwd:sub,encoding:'utf8',timeout:30000});
+  assert.equal(r.status,2);
+  assert.match(r.stderr,/repository root/);
+});
