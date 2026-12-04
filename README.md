@@ -6,6 +6,16 @@
 
 [![CI](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml/badge.svg)](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml) · [Agent setup](docs/ADAPTERS.md) · [Model catalog](docs/MODELS.md) · [Architecture](docs/ENGINE.md) · [Benchmark](docs/BENCHMARK.md) · [Français](README.fr.md)
 
+## 18 patches passed. So we broke them.
+
+Three coding agents solved six JavaScript tasks each. All 18 first submissions passed. We then injected six types of regression across those same solutions. **Smoke tests missed all 18. The full suite caught all 18**, both with plain npm and with VerifyLoop. The hook turned each failure into a request to continue.
+
+[**Explore the six faults →**](https://alebgl77.github.io/VerifyLoop/) · [Read the study](study/README.md) · [Inspect all 54 observations](study/results.json)
+
+[![Seeded faults caught by smoke tests and by the full suite, with and without VerifyLoop](study/comparison.svg)](https://alebgl77.github.io/VerifyLoop/)
+
+Replay the saved submissions with `node study/replay.mjs`. These were deliberately injected faults. We observed no pass-rate gain on the original submissions.
+
 ## See a real failure in under a minute
 
 ```sh
