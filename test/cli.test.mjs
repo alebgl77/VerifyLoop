@@ -90,7 +90,7 @@ test('a partial staging mismatch prevents a pass',t=>{
   assert.match(r.output,/partially staged/);
 });
 
-test('check enforces a shorter configured timeout',t=>{
+test('check enforces a shorter configured timeout',async t=>{
   const f=fixture(t);
   f.write('check.mjs', "import { writeFileSync } from 'node:fs'; writeFileSync('.git/check.pid',String(process.pid)); setTimeout(()=>{},20000);");
   const r=f.run(['check'],{VERIFY_QUICK_TIMEOUT_MS:'1000'});
@@ -99,7 +99,15 @@ test('check enforces a shorter configured timeout',t=>{
   // A slow npm startup can time out before the verification script starts.
   if (process.platform === 'win32' && existsSync(f.path('.git/check.pid'))) {
     const pid=Number(f.read('.git/check.pid'));
-    assert.throws(()=>process.kill(pid,0),{code:'ESRCH'});
+    // Terminating a Windows process tree is asynchronous. Require the same
+    // ESRCH result within a bounded interval, even on a busy worker.
+    const deadline = performance.now() + 1500;
+    while (performance.now() < deadline) {
+      try { process.kill(pid,0); }
+      catch (error) { assert.equal(error.code,'ESRCH'); return; }
+      await new Promise(resolve=>setTimeout(resolve,40));
+    }
+    assert.fail('The check process survived the timeout grace period.');
   }
 });
 
