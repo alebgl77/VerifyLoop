@@ -45,6 +45,8 @@ Les 13 noms de modèles servent à renseigner les rapports. Les tests rejouent d
 
 ## Détecter une correction qui tourne en rond
 
+![Après deux échecs, le retour à A donne UNVERIFIED sans troisième contrôle. Dans cet exemple, la nouvelle correction C obtient PASS au troisième contrôle.](assets/retry-paths.fr.gif)
+
 Si deux versions A et B échouent et que l’agent revient à A, VerifyLoop signale le cycle et évite un troisième lancement. Une version C différente est vérifiée normalement. Le [benchmark](docs/BENCHMARK.md) reproduit les deux parcours avec de vrais tests npm. Les échecs transitoires peuvent être revérifiés manuellement.
 
 ## Protéger les tests de référence
@@ -58,6 +60,7 @@ Le [catalogue des scénarios](evals/scenarios.json) décrit les actions, les dé
 ```sh
 node benchmark.mjs --list
 node benchmark.mjs --case failure-cycle
+node benchmark.mjs --case fix-after-two-failures
 node benchmark.mjs --case protected-assertion --json
 ```
 
