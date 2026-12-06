@@ -11,10 +11,20 @@ const digest = text => sha().update(text).digest('hex');
 const timeout = Math.min(90000, Math.max(100, Number(process.env.VERIFY_QUICK_TIMEOUT_MS) || 90000));
 const sha = () => createHash('sha256');
 const warn = msg => ({systemMessage: 'UNVERIFIED — ' + msg});
+// A parent Git command may export paths for an unrelated checkout. Resolve
+// the repository from the validated working directory in both Git and npm.
+export function projectEnvironment(source) {
+  const env = {...source};
+  for (const key of Object.keys(env)) {
+    if (/^GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE)$/i.test(key)) delete env[key];
+  }
+  return env;
+}
+const projectEnv = projectEnvironment(process.env);
 const git = (...args) => execFileSync('git', args, {
   cwd: root, timeout: 6000, maxBuffer: 16 * 1024 * 1024,
   stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8',
-  env: {...process.env, GIT_OPTIONAL_LOCKS: '0'}
+  env: {...projectEnv, GIT_OPTIONAL_LOCKS: '0'}
 });
 
 // HEAD tree plus content of every Git-visible deviation, even already dirty files.
@@ -192,7 +202,7 @@ async function main() {
   const {s,run,before,partial,head,started,note,failures} = reserved;
   let result, after, protectionChanged;
   try {
-    result = await runNpm(root,process.env);
+    result = await runNpm(root,projectEnv);
     after = fingerprint();
     protectionChanged = protection() !== (s.protection ?? null);
   } catch (e) {
