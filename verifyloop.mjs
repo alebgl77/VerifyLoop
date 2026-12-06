@@ -7,7 +7,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fingerprint, protectedDigest, protectedPaths, runNpm } from './.claude/scripts/loop.mjs';
+import { fingerprint, projectEnvironment, protectedDigest, protectedPaths, runNpm } from './.claude/scripts/loop.mjs';
 import { parseArgs } from 'node:util';
 
 const kit = dirname(fileURLToPath(import.meta.url));
@@ -20,8 +20,8 @@ const usage = `VerifyLoop · local verification for Git projects
 
 Run from a trusted project root. Labels are public report metadata.
 Exit codes   0 passed or completed   1 check failed   2 unverified or invalid request`;
-const env = { ...process.env, CI: 'true', GIT_OPTIONAL_LOCKS: '0' };
-for (const k of ['NODE_TEST_CONTEXT','GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_COMMON_DIR']) delete env[k];
+const env = { ...projectEnvironment(process.env), CI: 'true', GIT_OPTIONAL_LOCKS: '0' };
+delete env.NODE_TEST_CONTEXT;
 class Notice extends Error {}
 function requireThat(ok, msg) { if (!ok) throw new Notice(msg); }
 function explain(e) { return e instanceof Notice ? e.message : 'Operation unavailable. Check Git, Node.js, npm and file permissions.'; }
