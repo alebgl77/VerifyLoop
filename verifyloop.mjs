@@ -79,23 +79,44 @@ function snapshot(cwd) {
   return {head, fingerprint:hash.digest('hex'),partial};
 }
 
+function stopTree(child) {
+  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+  try {
+    if (!win) return process.kill(-child.pid,'SIGKILL');
+    const options = {stdio:'ignore',windowsHide:true,timeout:1500};
+    try {
+      execFileSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],options);
+    } catch {
+      // Some restricted Windows sessions deny taskkill. PowerShell 7 is optional.
+      execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-Command',
+        '[System.Diagnostics.Process]::GetProcessById('+child.pid+').Kill($true)'],{...options,timeout:4000});
+    }
+  } catch { try { child.kill('SIGKILL'); } catch {} }
+}
+
 function npm(cwd, versionOnly = false) {
   const args = versionOnly ? ['--version'] : ['run','verify:quick'];
   const child = spawn(win ? 'cmd.exe' : 'npm',win ? ['/d','/s','/c','npm '+args.join(' ')] : args,
     {cwd,env,stdio:'ignore',windowsHide:true,detached:!win});
   return new Promise((resolve,reject) => {
     const limit = versionOnly ? 6000 : timeout;
+    let timedOut = false, grace;
+    const expiry = new Notice('npm timed out after '+limit+' ms.');
     const timer = setTimeout(() => {
-      try {
-        if (win) execFileSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore',timeout:3000});
-        else process.kill(-child.pid,'SIGKILL');
-      } catch { try { child.kill('SIGKILL'); } catch {} }
-      reject(new Notice('npm timed out after '+limit+' ms.'));
+      timedOut = true;
+      stopTree(child);
+      // Allow close to release file handles, but never hang on an unkillable child.
+      grace = setTimeout(()=>{child.unref(); reject(expiry);},1000);
     },limit);
-    child.once('error',()=>{clearTimeout(timer);reject(new Notice('Could not start npm. Check PATH.'));});
+    child.once('error',()=>{
+      clearTimeout(timer);
+      if (!timedOut) reject(new Notice('Could not start npm. Check PATH.'));
+    });
     child.once('close',code=>{
       clearTimeout(timer);
-      if (code === null) reject(new Notice('npm was interrupted.'));
+      clearTimeout(grace);
+      if (timedOut) reject(expiry);
+      else if (code === null) reject(new Notice('npm was interrupted.'));
       else resolve(code);
     });
   });

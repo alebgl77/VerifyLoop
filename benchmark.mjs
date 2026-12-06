@@ -41,6 +41,16 @@ const cases = [
   ['Failure unchanged', f => {
     f.start(); f.edit(bug); f.stop('BLOCK', 1); f.stop('UNVERIFIED', 0);
   }],
+  ['Failure cycle A-B-A', f => {
+    f.start(); f.edit(bug); f.stop('BLOCK', 1);
+    f.edit('a * b'); f.stop('BLOCK', 1);
+    f.edit(bug); f.stop('UNVERIFIED', 0);
+  }],
+  ['Two failures then a genuine fix', f => {
+    f.start(); f.edit(bug); f.stop('BLOCK', 1);
+    f.edit('a * b'); f.stop('BLOCK', 1);
+    f.edit(fix); f.stop('PASS', 1);
+  }],
   ['Retry limit', f => {
     f.start();
     f.edit(bug); f.stop('BLOCK', 1);
