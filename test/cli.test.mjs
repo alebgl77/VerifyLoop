@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const cli = fileURLToPath(new URL('../verifyloop.mjs',import.meta.url));
 function fixture(t) {
   const cwd=mkdtempSync(join(tmpdir(),'VerifyLoop target '));
-  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true,maxRetries:4,retryDelay:100}));
   const env={...process.env};
   for (const k of ['GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_COMMON_DIR','VERIFY_QUICK_TIMEOUT_MS']) delete env[k];
   const path=name=>join(cwd,name);
@@ -92,10 +92,15 @@ test('a partial staging mismatch prevents a pass',t=>{
 
 test('check enforces a shorter configured timeout',t=>{
   const f=fixture(t);
-  f.write('check.mjs','setTimeout(()=>{},20000);');
+  f.write('check.mjs', "import { writeFileSync } from 'node:fs'; writeFileSync('.git/check.pid',String(process.pid)); setTimeout(()=>{},20000);");
   const r=f.run(['check'],{VERIFY_QUICK_TIMEOUT_MS:'1000'});
   assert.equal(r.code,2,r.output);
   assert.match(r.output,/timed out/);
+  // A slow npm startup can time out before the verification script starts.
+  if (process.platform === 'win32' && existsSync(f.path('.git/check.pid'))) {
+    const pid=Number(f.read('.git/check.pid'));
+    assert.throws(()=>process.kill(pid,0),{code:'ESRCH'});
+  }
 });
 
 test('demo exercises a real failing then passing test without changing the target',t=>{

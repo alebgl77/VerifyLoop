@@ -10,7 +10,7 @@ const hook = fileURLToPath(new URL('../.claude/scripts/loop.mjs', import.meta.ur
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'claude loop '));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  t.after(() => rmSync(cwd, { recursive: true, force: true, maxRetries: 4 }));
   const env = { ...process.env, CLAUDE_PROJECT_DIR: cwd };
   for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete env[k];
   const git = (...args) => execFileSync('git', args, { cwd, env, stdio: 'pipe' });
