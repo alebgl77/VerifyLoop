@@ -6,6 +6,8 @@
 
 VerifyLoop lance les contrôles de ton projet après les modifications d’un agent de développement. Si un test échoue et que l’agent n’a rien changé, le moteur évite de relancer indéfiniment la même commande.
 
+[**Essayer le défi en 20 secondes**](https://alebgl77.github.io/VerifyLoop/challenge.html) · Après deux échecs, faut-il relancer les tests ? Démo en anglais.
+
 ## Les 18 solutions passaient. Nous avons introduit des défauts.
 
 Trois agents ont résolu les six mêmes exercices JavaScript. Les 18 premières réponses ont réussi tous les tests. Nous avons ensuite introduit un défaut par solution. Les tests rapides en ont manqué 18 sur 18. La suite complète les a tous repérés, avec ou sans VerifyLoop. Le hook a aussi renvoyé 18 demandes de correction. Aucun gain de réussite n’a été observé sur les réponses originales.
