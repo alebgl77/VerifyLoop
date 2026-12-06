@@ -26,7 +26,7 @@ The diagram shows the Claude Code path. Other adapters translate their host even
 
 ![The first check fails. Claude changes the code and the next check passes on a new state.](diagrams/retry-sequence.svg)
 
-The core can request two continuations on successive changes. Kimi permits one. A blocked check with no new edits ends the retry sequence. The budget does not limit tool calls or tests started manually. An interruption can prevent Stop from running. A warning may arrive after the agent drafted its final answer.
+The core can request two continuations on successive changes. Kimi permits one. The hook remembers up to two stable failure fingerprints in the pending sequence. Returning to any of them ends the sequence with UNVERIFIED. A new state still gets checked. A successful run clears the failure history. A transient failure may require a manual rerun. A commit change during execution invalidates the result even when the tree is identical. Reusing a pass also requires the same HEAD. The budget does not limit tool calls or tests started manually. An interruption can prevent Stop from running. A warning may arrive after the agent drafted its final answer.
 
 ## What the fingerprint sees
 
@@ -34,11 +34,21 @@ The engine hashes the HEAD tree, Git porcelain v2 records, index object IDs and 
 
 Ignored untracked files, environment changes and external services fall outside the fingerprint. A temporary write reverted between snapshots can go unnoticed. Review modified submodules, special files, undecodable paths and changed files larger than 32 MiB manually.
 
+## Protected files
+
+Set `verifyloop.protectedFiles` in the root `package.json` to an array of exact project-relative paths with forward slashes. No default files, directory expansion or globs. Use regular files up to 32 MiB each. Missing files, symlinks, parent traversal and invalid declarations prevent verification.
+
+The hook hashes the sorted, deduplicated names and their SHA-256 content digests at Submit, before any skip or cached success, and after the check. Only the aggregate digest enters session state. Explicitly protected ignored files are included. A change to the file set or content returns UNVERIFIED. Review intentional updates before starting another turn. Changes already present at Submit are part of that baseline.
+
+The standalone CLI has no Submit event. It checks the declaration and Git-tracked files against HEAD and compares content digests across the run. An ignored, untracked reference has no committed baseline. The CLI and hook share Git fingerprinting, protected-file validation and process-tree termination. Keep the engine file alongside the CLI in its original directory.
+
+This check cannot detect edits reverted between observations or guarantee that the command executes every assertion. Use independent CI for the candidate commit. The adaptive behavior stays within a pending sequence. After two different failures the guidance asks the agent to reconsider its diagnosis. No model calls, cross-project history or automatic test rewrites are involved.
+
 ## Session and runtime limits
 
-Each session keeps hashes, identifiers and counters under `claude-quick-check-v2/` inside its worktree's Git directory. The engine discards test output and does not store prompt text. A pending baseline can survive another submission, so even a question after interruption may trigger checks. Choose a separate worktree per task. Simultaneous events have no distributed lock.
+Each session keeps hashes, identifiers and counters under `claude-quick-check-v2/` inside its worktree's Git directory. The engine discards test output and does not store prompt text. A pending baseline can survive another submission, so even a question after interruption may trigger checks. Choose a separate worktree per task. A local per-session directory lock protects reservation and publication. npm runs outside the lock. Concurrent Stop events for the same active check receive UNVERIFIED. A newer submit can supersede the previous result. Separate sessions are independent. If a hook is killed while holding the lock, start a fresh session. VerifyLoop never steals a lock based on elapsed time.
 
-Each Git command has 6 seconds. The quick check has 90 seconds by default. Set `VERIFY_QUICK_TIMEOUT_MS` to shorten it. Detached processes can outlive the timeout. Run `npm run verify:quick` manually with `CI=true` for diagnostic output. Only enable hooks on trusted code. Changed called programs can execute with your privileges even if the script name stays the same.
+Each Git command has 6 seconds. The quick check has 90 seconds by default. Set `VERIFY_QUICK_TIMEOUT_MS` to shorten it. On Windows the timeout handler tries taskkill and, if that fails, an optional PowerShell 7 process-tree stop. Shutdown can add up to 6.5 seconds. Detached or protected processes can outlive the timeout. Run `npm run verify:quick` manually with `CI=true` for diagnostic output. Only enable hooks on trusted code. Changed called programs can execute with your privileges even if the script name stays the same.
 
 ## Diagram sources
 
