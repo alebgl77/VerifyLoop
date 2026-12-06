@@ -111,14 +111,23 @@ export function runNpm(cwd, environment, versionOnly = false) {
   const args = versionOnly ? ['--version'] : ['run','verify:quick'];
   const limit = versionOnly ? 6000 : timeout;
   const child = spawn(win ? 'cmd.exe' : 'npm',win ? ['/d','/s','/c','npm '+args.join(' ')] : args,
-    {cwd,env,stdio:'ignore',windowsHide:true,detached:!win});
+    {cwd,env,stdio:win ? ['ignore','pipe','pipe'] : 'ignore',windowsHide:true,detached:!win});
+  // Windows can release cmd.exe before npm's children. Drain inherited pipes
+  // without retaining output so close also observes those handles closing.
+  child.stdout?.resume();
+  child.stderr?.resume();
   return new Promise((resolve,reject) => {
     let timedOut = false, grace;
     const expiry = {kind:'timeout',limit};
     const timer = setTimeout(() => {
       timedOut = true;
       stopTree(child);
-      grace = setTimeout(() => { child.unref(); resolve(expiry); },1000);
+      grace = setTimeout(() => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        child.unref();
+        resolve(expiry);
+      },1000);
     },limit);
     child.once('error',error => {
       clearTimeout(timer);
