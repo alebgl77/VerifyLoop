@@ -1,7 +1,7 @@
 // Node >= 22, Git, npm. Only stdout is the Claude Code hook protocol.
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
-import { readFileSync, lstatSync, readlinkSync, mkdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, lstatSync, readlinkSync, mkdirSync, realpathSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const origin = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
@@ -18,7 +18,8 @@ const git = (...args) => execFileSync('git', args, {
 
 // HEAD tree plus content of every Git-visible deviation, even already dirty files.
 function fingerprint() {
-  const tree = git('rev-parse', '--verify', 'HEAD^{tree}').trim();
+  const [head,tree] = git('rev-parse', 'HEAD', 'HEAD^{tree}').trim().split(/\r?\n/);
+  if (!head || !tree) throw Error('Missing commit or tree.');
   const rows = git('status', '--porcelain=v2', '--no-renames', '--untracked-files=all',
     '--ignore-submodules=none', '-z').split('\0').filter(Boolean).sort();
   const h = sha().update(tree);
@@ -42,7 +43,7 @@ function fingerprint() {
       h.update(sha().update(readFileSync(path)).digest());
     else throw Error('Found a modified submodule, a special file, or a changed file larger than 32 MiB.');
   }
-  return {hash:h.digest('hex'),partial};
+  return {hash:h.digest('hex'),partial,head};
 }
 
 function recipe() {
@@ -53,8 +54,23 @@ function recipe() {
   } catch { return null; }
 }
 
+const win = process.platform === 'win32';
+function stopTree(child) {
+  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+  try {
+    if (!win) return process.kill(-child.pid,'SIGKILL');
+    const options = {stdio:'ignore',windowsHide:true,timeout:1500};
+    try {
+      execFileSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],options);
+    } catch {
+      // Some restricted Windows sessions deny taskkill. PowerShell 7 is optional.
+      execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-Command',
+        '[System.Diagnostics.Process]::GetProcessById('+child.pid+').Kill($true)'],{...options,timeout:4000});
+    }
+  } catch { try { child.kill('SIGKILL'); } catch {} }
+}
+
 async function check() {
-  const win = process.platform === 'win32';
   // A nested node --test can silently skip the suite under a parent runner.
   const env = {...process.env, CI:'true'};
   delete env.NODE_TEST_CONTEXT;
@@ -67,19 +83,20 @@ async function check() {
   child.stdout.resume();
   child.stderr.resume();
   return await new Promise((done, fail) => {
+    let timedOut = false, grace;
+    const expiry = 'timed out after ' + timeout + ' ms';
     const timer = setTimeout(() => {
-      try {
-        if (win) execFileSync('taskkill.exe', ['/PID',String(child.pid),'/T','/F'],
-          {stdio:'ignore', timeout:3000});
-        else process.kill(-child.pid, 'SIGKILL');
-      } catch { try { child.kill('SIGKILL'); } catch {} }
+      timedOut = true;
+      stopTree(child);
       child.stdout.destroy();
       child.stderr.destroy();
-      done('timed out after ' + timeout + ' ms');
+      grace = setTimeout(() => { child.unref(); done(expiry); },1000);
     }, timeout);
-    child.once('error', e => {clearTimeout(timer); fail(e);});
+    child.once('error', e => { clearTimeout(timer); if (!timedOut) fail(e); });
     child.once('close', (code, signal) => {
       clearTimeout(timer);
+      clearTimeout(grace);
+      if (timedOut) return done(expiry);
       done(code === 0 ? '' : 'failed with ' + (signal || 'exit code ' + code));
     });
   });
@@ -109,72 +126,112 @@ async function main() {
     try { return JSON.parse(readFileSync(file,'utf8')); }
     catch (e) { if (e.code === 'ENOENT') return {}; throw e; }
   }
-  const s = read();
-  if (event === 'UserPromptSubmit') {
-    // A subagent report can trigger another Submit before the parent's Stop.
-    if (prompt && prompt === s.prompt && s.base) return {};
-    const carry = !!s.base && !s.finished && !s.closed;
-    const turn = randomUUID();
-    save({invalid:true,turn,prompt});
-    const base = carry ? s.base : fingerprint().hash;
-    save({turn,prompt,base,recipe:carry ? s.recipe : recipe(),blocks:carry ? s.blocks : 0,
-      failed:carry ? s.failed : null});
-    return {};
+  const limit = input.max_blocks === 1 ? 1 : 2;
+  // An atomic rename alone cannot serialize a read-modify-write transaction.
+  // Hold the lock only for state transitions. Never steal a possibly live lock.
+  const lock = file + '.lock';
+  function transaction(fn) {
+    try { mkdirSync(lock,{mode:0o700}); }
+    catch (e) {
+      if (e.code === 'EEXIST') return warn('Session busy or interrupted. Retry after the other hook finishes.');
+      throw e;
+    }
+    try { return fn(read()); }
+    finally { rmdirSync(lock); }
   }
-  if (!s.base || !s.turn || !Number.isInteger(s.blocks) || s.blocks < 0 || s.blocks > 2)
-    return warn('No valid baseline for this worktree. Run the check manually.');
-  if (s.prompt !== prompt) return warn('Another prompt is active or the prompt_id does not match.');
-  if (s.running) return warn('A check is already running or was interrupted.');
-  const background = input.background_tasks ?? [];
-  if (background.some(t => ['subagent','teammate','workflow','cloud session'].includes(t.type)))
-    return warn('An agent or workflow is still running. Resume verification when it finishes.');
-  const note = background.length ? ' A background task is running. This result applies only to the current snapshot.' : '';
-  if (s.closed) return warn('The verification loop has ended. Run the check manually.');
-  const {hash:before,partial} = fingerprint();
-  if (before === s.base) {
-    save({...s,finished:true,passed:null});
-    return {};
+  const reserved = transaction(reserve);
+  if (!reserved.run) return reserved;
+  const {s,run,before,partial,head,started,note,failures} = reserved;
+  let failure, after;
+  try {
+    failure = await check();
+    after = fingerprint();
+  } catch (e) {
+    transaction(current => {
+      if (current.turn === s.turn && current.running === run)
+        save({...s,closed:true,passed:null});
+    });
+    throw e;
   }
-  if (input.permission_mode === 'plan') return warn('Plan mode is active. No script ran.');
-  if (before === s.failed) {
-    save({...s,closed:true,passed:null});
-    return warn('Files are unchanged since the last failure. Run npm run verify:quick manually.');
+  return transaction(publish);
+
+  function reserve(s) {
+    const failures = s.failures ?? (s.failed ? [s.failed] : []);
+    if (!Array.isArray(failures) || failures.length > 2 || failures.some(v => typeof v !== 'string'))
+      return warn('Invalid failure history. Start a fresh session.');
+    if (event === 'UserPromptSubmit') {
+      // A subagent report can trigger another Submit before the parent's Stop.
+      if (prompt && prompt === s.prompt && s.base) return {};
+      const carry = !!s.base && !s.finished && !s.closed;
+      const turn = randomUUID();
+      save({invalid:true,turn,prompt});
+      const base = carry ? s.base : fingerprint().hash;
+      save({turn,prompt,base,recipe:carry ? s.recipe : recipe(),blocks:carry ? s.blocks : 0,
+        failures:carry ? failures : []});
+      return {};
+    }
+    if (!s.base || !s.turn || !Number.isInteger(s.blocks) || s.blocks < 0 || s.blocks > 2)
+      return warn('No valid baseline for this worktree. Run the check manually.');
+    if (s.prompt !== prompt) return warn('Another prompt is active or the prompt_id does not match.');
+    if (s.running) return warn('A check is already running or was interrupted.');
+    const background = input.background_tasks ?? [];
+    if (background.some(t => ['subagent','teammate','workflow','cloud session'].includes(t.type)))
+      return warn('An agent or workflow is still running. Resume verification when it finishes.');
+    const note = background.length ? ' A background task is running. This result applies only to the current snapshot.' : '';
+    if (s.closed) return warn('The verification loop has ended. Run the check manually.');
+    const {hash:before,partial,head} = fingerprint();
+    if (before === s.base) {
+      save({...s,finished:true,passed:null});
+      return {};
+    }
+    if (input.permission_mode === 'plan') return warn('Plan mode is active. No script ran.');
+    if (!s.recipe || recipe() !== s.recipe) {
+      save({...s,closed:true,passed:null});
+      return warn('The npm scripts are missing or have changed. Review package.json before running the check manually.');
+    }
+    if (failures.includes(before)) {
+      save({...s,closed:true,passed:null});
+      const reason = failures.at(-1) === before ? 'Files are unchanged since the last failure.' :
+        'Failure cycle detected. This state already failed earlier in the turn.';
+      return warn(reason + ' Run npm run verify:quick manually.');
+    }
+    if (s.passed === before && s.passedHead === head) return {systemMessage:'Previous PASS — the working tree fingerprint is unchanged within this turn. Tests were not rerun.' + note};
+    const started = Date.now();
+    const run = randomUUID();
+    save({...s,running:run,passed:null,finished:false});
+    return {s,run,before,partial,head,started,note,failures};
   }
-  if (!s.recipe || recipe() !== s.recipe) {
-    save({...s,closed:true,passed:null});
-    return warn('The npm scripts are missing or have changed. Review package.json before running the check manually.');
+
+  function publish(current) {
+    if (current.turn !== s.turn || current.running !== run)
+      return warn('Another prompt or check superseded this run.');
+    const next = {...s,passed:null,finished:false};
+    const changed = after.hash !== before || after.head !== head;
+    const problem = changed ? 'Git state changed during verification' : failure;
+    if (!problem && partial) {
+      save({...next,finished:true});
+      return warn('Local tests passed, but at least one staged file differs from the working copy. Verify the commit in CI.');
+    }
+    if (!problem) {
+      save({...next,finished:true,passed:before,passedHead:head,failures:[],failed:null});
+      return {systemMessage:'PASS — npm run verify:quick, exit code 0, ' +
+        ((Date.now()-started)/1000).toFixed(1) + ' s, fingerprint ' + before.slice(0,12) +
+        '. This result covers the working tree only. Verify the commit and the user flow separately.' + note};
+    }
+    const msg = 'npm run verify:quick — ' + problem + '.';
+    if (s.blocks >= limit || changed || failure.startsWith('timed out')) {
+      save({...next,closed:true});
+      return warn(msg + ' Run the check manually.');
+    }
+    save({...next,failures:[...failures,before].slice(-limit),blocks:s.blocks+1});
+    const guidance = failures.length
+      ? 'Two different states failed. Compare the failing assertion with your last edit and revise the diagnosis. '
+      : 'Run npm run verify:quick for details if needed. ';
+    return {decision:'block',reason:msg + ' Retry ' + (s.blocks+1) +
+      '/' + limit + '. ' + guidance + 'Fix only the underlying issue within scope. ' +
+      'Do not weaken checks to get a pass. If blocked, report UNVERIFIED, the cause, and the next step. ' +
+      'The hook will skip automatic retries while the files remain unchanged.'};
   }
-  if (s.passed === before) return {systemMessage:'Previous PASS — the working tree fingerprint is unchanged within this turn. Tests were not rerun.' + note};
-  const started = Date.now();
-  const run = randomUUID();
-  save({...s,running:run,passed:null,finished:false});
-  const failure = await check();
-  const after = fingerprint().hash;
-  const current = read();
-  if (current.turn !== s.turn || current.running !== run)
-    return warn('Another prompt or check superseded this run.');
-  const next = {...s,passed:null,finished:false};
-  const problem = after !== before ? 'Git state changed during verification' : failure;
-  if (!problem && partial) {
-    save({...next,finished:true});
-    return warn('Local tests passed, but at least one staged file differs from the working copy. Verify the commit in CI.');
-  }
-  if (!problem) {
-    save({...next,finished:true,passed:before,failed:null});
-    return {systemMessage:'PASS — npm run verify:quick, exit code 0, ' +
-      ((Date.now()-started)/1000).toFixed(1) + ' s, fingerprint ' + before.slice(0,12) +
-      '. This result covers the working tree only. Verify the commit and the user flow separately.' + note};
-  }
-  const msg = 'npm run verify:quick — ' + problem + '.';
-  if (s.blocks >= 2 || after !== before || failure.startsWith('timed out')) {
-    save({...next,closed:true});
-    return warn(msg + ' Run the check manually.');
-  }
-  save({...next,failed:before,blocks:s.blocks+1});
-  return {decision:'block',reason:msg + ' Retry ' + (s.blocks+1) +
-    '/2. Run npm run verify:quick for details if needed. Fix only the underlying issue within scope. ' +
-    'Do not weaken checks to get a pass. If blocked, report UNVERIFIED, the cause, and the next step. ' +
-    'The hook will skip automatic retries while the files remain unchanged.'};
 }
 
 try { console.log(JSON.stringify(await main())); }
