@@ -6,6 +6,8 @@
 
 [![CI](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml/badge.svg)](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml) · [Agent setup](docs/ADAPTERS.md) · [Model catalog](docs/MODELS.md) · [Architecture](docs/ENGINE.md) · [Benchmark](docs/BENCHMARK.md) · [Français](README.fr.md)
 
+[**Try the 20-second challenge**](https://alebgl77.github.io/VerifyLoop/challenge.html) · Two failed edits. Would you run the third test?
+
 ## 18 patches passed. So we broke them.
 
 Three coding agents solved six JavaScript tasks each. All 18 first submissions passed. We then injected six types of regression across those same solutions. **Smoke tests missed all 18. The full suite caught all 18**, both with plain npm and with VerifyLoop. The hook turned each failure into a request to continue.
