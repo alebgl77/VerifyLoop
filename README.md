@@ -100,7 +100,9 @@ For a functional check, try the following request in a project with a customer f
 
 ## How the loop works
 
-![A failed check requests a correction. Only a new state gets a fresh run.](docs/diagrams/retry-sequence.svg)
+![After two failures, returning to A gives UNVERIFIED after two checks. A new fix C passes on the third check in this example.](assets/retry-paths.gif)
+
+The [two benchmark cases](docs/BENCHMARK.md) start with the same failing edits. The hook requests a correction after each one. Run `node benchmark.mjs --case failure-cycle` and `node benchmark.mjs --case fix-after-two-failures` to compare the decisions. [View the static sequence for a single correction](docs/diagrams/retry-sequence.svg).
 
 1. Record the starting Git state, including existing edits.
 2. At the end of a turn, skip the npm command if the fingerprint matches the baseline.
