@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, lstatSync, readlinkSync, mkdirSync, realpathSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const origin = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 let root = origin;
@@ -17,10 +18,10 @@ const git = (...args) => execFileSync('git', args, {
 });
 
 // HEAD tree plus content of every Git-visible deviation, even already dirty files.
-function fingerprint() {
-  const [head,tree] = git('rev-parse', 'HEAD', 'HEAD^{tree}').trim().split(/\r?\n/);
+export function fingerprint(cwd = root, runGit = git) {
+  const [head,tree] = runGit('rev-parse', 'HEAD', 'HEAD^{tree}').trim().split(/\r?\n/);
   if (!head || !tree) throw Error('Missing commit or tree.');
-  const rows = git('status', '--porcelain=v2', '--no-renames', '--untracked-files=all',
+  const rows = runGit('status', '--porcelain=v2', '--no-renames', '--untracked-files=all',
     '--ignore-submodules=none', '-z').split('\0').filter(Boolean).sort();
   const h = sha().update(tree);
   let partial = false;
@@ -34,7 +35,7 @@ function fingerprint() {
     if (match?.[1][0] === 'D') removed.add(name);
     if (!match && removed.has(name)) partial = true;
     if (name.includes('\uFFFD')) throw Error('A file name could not be decoded as UTF-8.');
-    const path = join(root, name);
+    const path = join(cwd, name);
     const st = lstatSync(path, {throwIfNoEntry: false});
     h.update(JSON.stringify([row, st?.mode ?? null]));
     if (!st) continue;
@@ -46,6 +47,39 @@ function fingerprint() {
   return {hash:h.digest('hex'),partial,head};
 }
 
+export function protectedPaths(manifest) {
+  const list = manifest.verifyloop?.protectedFiles;
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.some(name => typeof name !== 'string' ||
+      /[\\:\0*?]/.test(name) || name.split('/').some(part =>
+        !part || part === '.' || part === '..' || /^\.git$/i.test(part) || /[. ]$/.test(part))))
+    throw Error('Invalid verifyloop.protectedFiles. Use exact project-relative file paths.');
+  return [...new Set(list)].sort();
+}
+
+// Hash content even for explicitly declared files ignored by Git. Never follow links.
+export function protectedDigest(cwd, paths) {
+  if (!paths.length) return null;
+  const hash = sha().update(JSON.stringify(paths));
+  for (const name of paths) {
+    let file = cwd, info;
+    for (const part of name.split('/')) {
+      file = join(file,part);
+      info = lstatSync(file,{throwIfNoEntry:false});
+      if (!info || info.isSymbolicLink()) throw Error('A protected file is missing or linked.');
+    }
+    if (!info.isFile() || info.size > 32 * 1024 * 1024)
+      throw Error('Protected files must be regular files up to 32 MiB each.');
+    hash.update(sha().update(readFileSync(file)).digest());
+  }
+  return hash.digest('hex');
+}
+
+function protection() {
+  const manifest = JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
+  return protectedDigest(root,protectedPaths(manifest));
+}
+
 function recipe() {
   try {
     const scripts = JSON.parse(readFileSync(join(root,'package.json'),'utf8')).scripts;
@@ -55,7 +89,7 @@ function recipe() {
 }
 
 const win = process.platform === 'win32';
-function stopTree(child) {
+export function stopTree(child) {
   if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
   try {
     if (!win) return process.kill(-child.pid,'SIGKILL');
@@ -142,10 +176,11 @@ async function main() {
   const reserved = transaction(reserve);
   if (!reserved.run) return reserved;
   const {s,run,before,partial,head,started,note,failures} = reserved;
-  let failure, after;
+  let failure, after, protectionChanged;
   try {
     failure = await check();
     after = fingerprint();
+    protectionChanged = protection() !== (s.protection ?? null);
   } catch (e) {
     transaction(current => {
       if (current.turn === s.turn && current.running === run)
@@ -167,7 +202,7 @@ async function main() {
       save({invalid:true,turn,prompt});
       const base = carry ? s.base : fingerprint().hash;
       save({turn,prompt,base,recipe:carry ? s.recipe : recipe(),blocks:carry ? s.blocks : 0,
-        failures:carry ? failures : []});
+        protection:carry ? s.protection : protection(),failures:carry ? failures : []});
       return {};
     }
     if (!s.base || !s.turn || !Number.isInteger(s.blocks) || s.blocks < 0 || s.blocks > 2)
@@ -179,6 +214,10 @@ async function main() {
       return warn('An agent or workflow is still running. Resume verification when it finishes.');
     const note = background.length ? ' A background task is running. This result applies only to the current snapshot.' : '';
     if (s.closed) return warn('The verification loop has ended. Run the check manually.');
+    if (protection() !== (s.protection ?? null)) {
+      save({...s,closed:true,passed:null});
+      return warn('A protected file or its declaration changed. Review the reference before starting a new turn.');
+    }
     const {hash:before,partial,head} = fingerprint();
     if (before === s.base) {
       save({...s,finished:true,passed:null});
@@ -206,6 +245,10 @@ async function main() {
     if (current.turn !== s.turn || current.running !== run)
       return warn('Another prompt or check superseded this run.');
     const next = {...s,passed:null,finished:false};
+    if (protectionChanged) {
+      save({...next,closed:true});
+      return warn('A protected file or its declaration changed during verification.');
+    }
     const changed = after.hash !== before || after.head !== head;
     const problem = changed ? 'Git state changed during verification' : failure;
     if (!problem && partial) {
@@ -234,9 +277,12 @@ async function main() {
   }
 }
 
-try { console.log(JSON.stringify(await main())); }
-catch (e) {
-  const msg = e.constructor === Error && !e.code && !e.cmd && !e.stderr && !('status' in e)
-    ? e.message : 'Verification unavailable. Check Git, the initial commit, Node.js, npm, package.json, and the hook configuration.';
-  console.log(JSON.stringify(warn(msg)));
+// Keep the installed hook self-contained. The CLI imports the same primitives.
+if (import.meta.main ?? (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))) {
+  try { console.log(JSON.stringify(await main())); }
+  catch (e) {
+    const msg = e.constructor === Error && !e.code && !e.cmd && !e.stderr && !('status' in e)
+      ? e.message : 'Verification unavailable. Check Git, the initial commit, Node.js, npm, package.json, and the hook configuration.';
+    console.log(JSON.stringify(warn(msg)));
+  }
 }
