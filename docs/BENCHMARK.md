@@ -4,12 +4,32 @@ Does VerifyLoop request a correction after a real assertion failure? Does it ski
 
 ## Run locally
 
-Use Node.js 22 or newer, Git and npm on your PATH. From the repository root, run either command.
+Use Node.js 22.13 or newer, Git and npm on your PATH. Run from the repository root.
 
 ```sh
 node benchmark.mjs
 node benchmark.mjs --json
+node benchmark.mjs --list
+node benchmark.mjs --case failure-cycle
+node benchmark.mjs --case protected-assertion --json
 ```
+
+## Add a regression
+
+[scenarios.json](../evals/scenarios.json) contains the ordered catalog. Each case has a unique lowercase kebab-case `id`, a display `name`, a `reason` and a list of `steps`. The CLI validates the entire catalog before launching a fixture. Unknown ids or invalid data exit with code 2. Listing scenarios runs no checks. For example, the cycle scenario has these steps.
+
+```json
+[
+  ["submit"],
+  ["edit", "bug"], ["stop", "BLOCK", 1],
+  ["edit", "multiply"], ["stop", "BLOCK", 1],
+  ["edit", "bug"], ["stop", "UNVERIFIED", 0]
+]
+```
+
+The last two values in each stop are the expected decision and number of fresh script starts. The [runner](../evals/runner.mjs) accepts only named fixture operations. Edits select fixed expressions. Stage and commit operate on the temporary repository. Writes target two fixture files. New types of operations require a reviewed implementation and validation in the runner. Never put executable code or shell commands in scenario data.
+
+Reproduce a reported issue using `--case` before changing engine policy. Keep its id stable, run the full suite and update the expected counts below when adding a case. The JSON report keeps the existing summary and observation fields and adds an id to each result.
 
 No install, provider account, model, API key or network access is needed. The benchmark uses npm in offline mode. It runs scenarios sequentially and removes each temporary repository after use. It exits with code 1 if any scenario fails, including an unexpected check count or a hook execution error.
 

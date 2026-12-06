@@ -1,0 +1,219 @@
+[
+  {
+    "id": "read-only",
+    "name": "Read only",
+    "reason": "A turn with no edits leaves the baseline intact.",
+    "steps": [
+      ["submit"],
+      ["stop", "SKIP", 0]
+    ]
+  },
+  {
+    "id": "ignored-file",
+    "name": "Pre-existing failure, ignored file",
+    "reason": "An ignored cache write must not trigger a check of an existing failure.",
+    "steps": [
+      ["edit", "bug"],
+      ["submit"],
+      ["write", "cache.tmp", "1"],
+      ["stop", "SKIP", 0]
+    ]
+  },
+  {
+    "id": "reverted-edit",
+    "name": "Reverted edit",
+    "reason": "Restoring the initial contents removes the change.",
+    "steps": [
+      ["submit"],
+      ["edit", "bug"],
+      ["edit", "initial"],
+      ["stop", "SKIP", 0]
+    ]
+  },
+  {
+    "id": "dirty-baseline",
+    "name": "Edit on a dirty baseline",
+    "reason": "A file already modified at submission can still change during the turn.",
+    "steps": [
+      ["edit", "bug"],
+      ["submit"],
+      ["edit", "fix"],
+      ["stop", "PASS", 1]
+    ]
+  },
+  {
+    "id": "untracked-file",
+    "name": "New untracked file",
+    "reason": "A new Git-visible file counts as a change even when its name contains spaces.",
+    "steps": [
+      ["submit"],
+      ["write", "new file.md", "text"],
+      ["stop", "PASS", 1]
+    ]
+  },
+  {
+    "id": "committed-edit",
+    "name": "Change committed before Stop",
+    "reason": "A new committed tree requires verification even when the working copy is clean.",
+    "steps": [
+      ["submit"],
+      ["edit", "fix"],
+      ["commit"],
+      ["stop", "PASS", 1]
+    ]
+  },
+  {
+    "id": "failure-then-fix",
+    "name": "Failed assertion, then fix",
+    "reason": "The first failure requests a correction and the new fix gets a fresh check.",
+    "steps": [
+      ["submit"],
+      ["edit", "bug"],
+      ["stop", "BLOCK", 1],
+      ["edit", "fix"],
+      ["stop", "PASS", 1]
+    ]
+  },
+  {
+    "id": "unchanged-failure",
+    "name": "Failure unchanged",
+    "reason": "An unchanged failure ends the retry sequence without rerunning the command.",
+    "steps": [
+      ["submit"],
+      ["edit", "bug"],
+      ["stop", "BLOCK", 1],
+      ["stop", "UNVERIFIED", 0]
+    ]
+  },
+  {
+    "id": "failure-cycle",
+    "name": "Failure cycle A-B-A",
+    "reason": "Returning to the first failed state after a second failure must stop the cycle.",
+    "steps": [
+      ["submit"],
+      ["edit", "bug"],
+      ["stop", "BLOCK", 1],
+      ["edit", "multiply"],
+      ["stop", "BLOCK", 1],
+      ["edit", "bug"],
+      ["stop", "UNVERIFIED", 0]
+    ]
+  },
+  {
+    "id": "fix-after-two-failures",
+    "name": "Two failures then a genuine fix",
+    "reason": "A distinct third state still gets checked after both correction requests.",
+    "steps": [
+      ["submit"],
+      ["edit", "bug"],
+      ["stop", "BLOCK", 1],
+      ["edit", "multiply"],
+      ["stop", "BLOCK", 1],
+      ["edit", "fix"],
+      ["stop", "PASS", 1]
+    ]
+  },
+  {
+    "id": "protected-assertion",
+    "name": "Protected assertion replaced",
+    "reason": "Changing a protected assertion invalidates the reference before the command starts.",
+    "steps": [
+      ["protect"],
+      ["submit"],
+      ["edit", "bug"],
+      ["weaken"],
+      ["stop", "UNVERIFIED", 0]
+    ]
+  },
+  {
+    "id": "retry-limit",
+    "name": "Retry limit",
+    "reason": "Three distinct failures may trigger at most two correction requests.",
+    "steps": [
+      ["submit"],
+      ["edit", "bug"],
+      ["stop", "BLOCK", 1],
+      ["edit", "multiply"],
+      ["stop", "BLOCK", 1],
+      ["edit", "divide"],
+      ["stop", "UNVERIFIED", 1]
+    ]
+  },
+  {
+    "id": "cache-invalidation",
+    "name": "Cache reuse and invalidation",
+    "reason": "A later failure invalidates the cached pass even when the earlier code returns.",
+    "steps": [
+      ["submit"],
+      ["edit", "fix"],
+      ["stop", "PASS", 1],
+      ["stop", "CACHED", 0],
+      ["edit", "bug"],
+      ["stop", "BLOCK", 1],
+      ["edit", "fix"],
+      ["stop", "PASS", 1]
+    ]
+  },
+  {
+    "id": "partial-staging",
+    "name": "Partial staging",
+    "reason": "Passing working files cannot validate a different staged version of the same file.",
+    "steps": [
+      ["submit"],
+      ["edit", "bug"],
+      ["stage"],
+      ["edit", "fix"],
+      ["stop", "UNVERIFIED", 1]
+    ]
+  },
+  {
+    "id": "check-mutation",
+    "name": "Mutation during check",
+    "reason": "A command that changes its inputs cannot establish a stable result.",
+    "steps": [
+      ["recipe", "mutate"],
+      ["submit"],
+      ["edit", "fix"],
+      ["stop", "UNVERIFIED", 1]
+    ]
+  },
+  {
+    "id": "recipe-change",
+    "name": "Recipe changed mid-turn",
+    "reason": "A changed npm command requires review before it can run.",
+    "steps": [
+      ["submit"],
+      ["recipe", "changed"],
+      ["stop", "UNVERIFIED", 0]
+    ]
+  },
+  {
+    "id": "plan-mode",
+    "name": "Plan mode",
+    "reason": "Plan mode prevents command execution even after an edit.",
+    "steps": [
+      ["submit"],
+      ["edit", "fix"],
+      ["stop", "UNVERIFIED", 0, {"permission_mode": "plan"}]
+    ]
+  },
+  {
+    "id": "missing-baseline",
+    "name": "Missing baseline",
+    "reason": "An isolated Stop cannot verify a turn without a recorded baseline.",
+    "steps": [
+      ["stop", "UNVERIFIED", 0]
+    ]
+  },
+  {
+    "id": "background-agent",
+    "name": "Background agent, then completion",
+    "reason": "Verification waits for a pending agent to finish and then checks the edit once.",
+    "steps": [
+      ["submit"],
+      ["edit", "fix"],
+      ["stop", "UNVERIFIED", 0, {"background_tasks": [{"type": "subagent"}]}],
+      ["stop", "PASS", 1]
+    ]
+  }
+]

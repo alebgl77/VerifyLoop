@@ -4,6 +4,18 @@
 
 A local pass means that the configured command exited with zero on a stable, Git-visible working tree. A test suite can pass with missing assertions. Check critical behavior separately and rerun required checks on the actual commit in CI.
 
+## Component boundaries
+
+The layout borrows the separation of hooks, scripts, skills and evaluations from [Spotify Shunt](https://github.com/spotify/portal-ai-plugins/tree/aa252eb21df5bbf32b0beb45f84a2c03341ccad8/plugins/shunt). VerifyLoop uses Node, Git and npm locally. The installation paths and host protocols are unchanged.
+
+- **Host integration.** [Claude settings](../.claude/settings.json) register the two events. [Adapters](../adapters.mjs) translate other clients' inputs, budgets and responses. [Muse](../muse.mjs) runs a separate explicit workflow.
+- **Shared operations.** [The engine](../.claude/scripts/loop.mjs) exports the Git snapshot, protected-file helpers and `runNpm`. [The CLI](../verifyloop.mjs) consumes these directly. Importing the engine never reads hook input. Running it as a command handles one event.
+- **Decisions.** The hook reserves a check under the session lock, runs npm outside it and rechecks ownership before publication. The pure function `decideCheck` receives evidence and a retry budget. It performs no Git, disk or process operations. A signal interruption yields UNVERIFIED and consumes no correction request.
+- **Functional review.** [The skill](../.claude/skills/check-project/SKILL.md) describes the behavior to observe. Only the project defines what `verify:quick` runs.
+- **Evidence.** [Automated tests](../test/) check individual contracts. [Scenarios](../evals/scenarios.json) drive the real installed hook through the [runner](../evals/runner.mjs). The [study](../study/) replays saved agent submissions separately.
+
+The hook deliberately ships as a single file. Keep evaluation code out of the installed path. For a newly observed failure, write the smallest reproducible case, confirm it fails, change the relevant rule, then run the full catalog. Require an explicit review before changing an expected decision.
+
 ## Hook architecture
 
 ![Claude Code hook architecture, with a baseline at submit and a working tree comparison at Stop](diagrams/architecture.svg)

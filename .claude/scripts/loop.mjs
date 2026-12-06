@@ -104,38 +104,52 @@ export function stopTree(child) {
   } catch { try { child.kill('SIGKILL'); } catch {} }
 }
 
-async function check() {
-  // A nested node --test can silently skip the suite under a parent runner.
-  const env = {...process.env, CI:'true'};
+// Shared process boundary. Neither consumer needs raw test output.
+export function runNpm(cwd, environment, versionOnly = false) {
+  const env = {...environment, CI:'true'};
   delete env.NODE_TEST_CONTEXT;
-  const child = spawn(win ? 'cmd.exe' : 'npm',
-    win ? ['/d','/s','/c','npm run verify:quick'] : ['run','verify:quick'], {
-      cwd: root, detached: !win, windowsHide: true, stdio: ['ignore','pipe','pipe'],
-      env
-    });
-  // Keep raw test data out of hook JSON and persistent state.
-  child.stdout.resume();
-  child.stderr.resume();
-  return await new Promise((done, fail) => {
+  const args = versionOnly ? ['--version'] : ['run','verify:quick'];
+  const limit = versionOnly ? 6000 : timeout;
+  const child = spawn(win ? 'cmd.exe' : 'npm',win ? ['/d','/s','/c','npm '+args.join(' ')] : args,
+    {cwd,env,stdio:win ? ['ignore','pipe','pipe'] : 'ignore',windowsHide:true,detached:!win});
+  // Windows can release cmd.exe before npm's children. Drain inherited pipes
+  // without retaining output so close also observes those handles closing.
+  child.stdout?.resume();
+  child.stderr?.resume();
+  return new Promise((resolve,reject) => {
     let timedOut = false, grace;
-    const expiry = 'timed out after ' + timeout + ' ms';
+    const expiry = {kind:'timeout',limit};
     const timer = setTimeout(() => {
       timedOut = true;
       stopTree(child);
-      child.stdout.destroy();
-      child.stderr.destroy();
-      grace = setTimeout(() => { child.unref(); done(expiry); },1000);
-    }, timeout);
-    child.once('error', e => { clearTimeout(timer); if (!timedOut) fail(e); });
-    child.once('close', (code, signal) => {
+      grace = setTimeout(() => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        child.unref();
+        resolve(expiry);
+      },1000);
+    },limit);
+    child.once('error',error => {
+      clearTimeout(timer);
+      if (!timedOut) reject(error);
+    });
+    child.once('close',(code,signal) => {
       clearTimeout(timer);
       clearTimeout(grace);
-      if (timedOut) return done(expiry);
-      done(code === 0 ? '' : 'failed with ' + (signal || 'exit code ' + code));
+      resolve(timedOut ? expiry : {kind:'exit',code,signal});
     });
   });
 }
 
+// Pure decision policy. Stale or incomplete evidence always beats a zero exit.
+export function decideCheck({result,protectionChanged,changed,partial,blocks,limit}) {
+  if (protectionChanged) return 'protected';
+  if (changed) return 'changed';
+  if (result.kind === 'timeout') return 'timeout';
+  if (result.kind !== 'exit' || !Number.isInteger(result.code) || result.signal) return 'interrupted';
+  if (result.code === 0) return partial ? 'partial' : 'pass';
+  return blocks < limit ? 'retry' : 'exhausted';
+}
 
 async function main() {
   const input = JSON.parse(readFileSync(0,'utf8'));
@@ -176,9 +190,9 @@ async function main() {
   const reserved = transaction(reserve);
   if (!reserved.run) return reserved;
   const {s,run,before,partial,head,started,note,failures} = reserved;
-  let failure, after, protectionChanged;
+  let result, after, protectionChanged;
   try {
-    failure = await check();
+    result = await runNpm(root,process.env);
     after = fingerprint();
     protectionChanged = protection() !== (s.protection ?? null);
   } catch (e) {
@@ -245,24 +259,29 @@ async function main() {
     if (current.turn !== s.turn || current.running !== run)
       return warn('Another prompt or check superseded this run.');
     const next = {...s,passed:null,finished:false};
-    if (protectionChanged) {
+    const decision = decideCheck({result,protectionChanged,partial,blocks:s.blocks,limit,
+      changed:after.hash !== before || after.head !== head});
+    if (decision === 'protected') {
       save({...next,closed:true});
       return warn('A protected file or its declaration changed during verification.');
     }
-    const changed = after.hash !== before || after.head !== head;
-    const problem = changed ? 'Git state changed during verification' : failure;
-    if (!problem && partial) {
+    if (decision === 'partial') {
       save({...next,finished:true});
       return warn('Local tests passed, but at least one staged file differs from the working copy. Verify the commit in CI.');
     }
-    if (!problem) {
+    if (decision === 'pass') {
       save({...next,finished:true,passed:before,passedHead:head,failures:[],failed:null});
       return {systemMessage:'PASS — npm run verify:quick, exit code 0, ' +
         ((Date.now()-started)/1000).toFixed(1) + ' s, fingerprint ' + before.slice(0,12) +
         '. This result covers the working tree only. Verify the commit and the user flow separately.' + note};
     }
+    const problem = {
+      changed:'Git state changed during verification',
+      timeout:'timed out after ' + result.limit + ' ms',
+      interrupted:'verification process interrupted'
+    }[decision] ?? 'failed with exit code ' + result.code;
     const msg = 'npm run verify:quick — ' + problem + '.';
-    if (s.blocks >= limit || changed || failure.startsWith('timed out')) {
+    if (decision !== 'retry') {
       save({...next,closed:true});
       return warn(msg + ' Run the check manually.');
     }

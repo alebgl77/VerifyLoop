@@ -111,12 +111,26 @@ A read-only turn still runs Node and Git. Verification itself makes no model cal
 
 [Full decision tree, session handling and known limits](docs/ENGINE.md) · [Editable architecture diagrams](docs/diagrams/verification-loops.drawio)
 
+## Where to change behavior
+
+| Task | Start here |
+| --- | --- |
+| Translate an agent event | [Client adapters](adapters.mjs) |
+| Change verification or retry rules | [Shared engine](.claude/scripts/loop.mjs) and [policy tests](test/architecture.test.mjs) |
+| Add a regression using existing actions | [Scenario catalog](evals/scenarios.json) |
+| Extend the isolated Git fixture | [Evaluation runner](evals/runner.mjs) |
+| Change the functional review instructions | [check-project](.claude/skills/check-project/SKILL.md) |
+
+The [engine guide](docs/ENGINE.md#component-boundaries) explains the boundaries. The installed hook runs without the evaluation directory.
+
 ## Reproduce the checks
 
 ```sh
 npm test
 node benchmark.mjs
 node benchmark.mjs --json
+node benchmark.mjs --list
+node benchmark.mjs --case failure-cycle
 ```
 
 The [benchmark](docs/BENCHMARK.md) covers 19 scenarios, including stale passes, unchanged failures, partial staging and source mutations. A matching benchmark run observes 31 Stop events and 20 actual check starts. It measures hook decisions. It does not rank models or estimate productivity gains.
