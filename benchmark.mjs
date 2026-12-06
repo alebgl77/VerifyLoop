@@ -51,6 +51,13 @@ const cases = [
     f.edit('a * b'); f.stop('BLOCK', 1);
     f.edit(fix); f.stop('PASS', 1);
   }],
+  ['Protected assertion replaced', f => {
+    f.write('package.json', JSON.stringify({ ...JSON.parse(manifest()),
+      verifyloop: { protectedFiles: ['check.mjs'] } }));
+    f.start(); f.edit(bug);
+    f.write('check.mjs', check.replace('assert.equal(add(a, b), a + b)', 'assert.ok(true)'));
+    f.stop('UNVERIFIED', 0);
+  }],
   ['Retry limit', f => {
     f.start();
     f.edit(bug); f.stop('BLOCK', 1);

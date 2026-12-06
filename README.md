@@ -71,6 +71,20 @@ The optional report is a self-contained HTML file with the command result, durat
 | `1` | **FAIL** | Inspect the failing assertion, correct the cause and rerun it. |
 | `2` | **UNVERIFIED** | Review prerequisites, partial staging, timeouts or a changed snapshot. |
 
+## Keep a reference test intact
+
+Choose the files that must remain unchanged in the root `package.json`. The default list is empty.
+
+```json
+{
+  "verifyloop": {
+    "protectedFiles": ["test/payments.test.mjs", "fixtures/expected.json"]
+  }
+}
+```
+
+The hook compares these files with their contents at prompt submission. The standalone CLI compares them with HEAD, so commit your reviewed policy and reference files first. Changing a protected assertion or removing its declaration yields **UNVERIFIED**, even if the command could pass. [Reference rules and limitations](docs/ENGINE.md#protected-files).
+
 ## Install the Claude Code hooks
 
 ```sh
@@ -105,7 +119,7 @@ node benchmark.mjs
 node benchmark.mjs --json
 ```
 
-The [benchmark](docs/BENCHMARK.md) covers 18 scenarios, including stale passes, unchanged failures, partial staging and source mutations. A matching benchmark run observes 30 Stop events and 20 actual check starts. It measures hook decisions. It does not rank models or estimate productivity gains.
+The [benchmark](docs/BENCHMARK.md) covers 19 scenarios, including stale passes, unchanged failures, partial staging and source mutations. A matching benchmark run observes 31 Stop events and 20 actual check starts. It measures hook decisions. It does not rank models or estimate productivity gains.
 
 The [CI matrix](.github/workflows/verify.yml) targets Linux, macOS and Windows on Node 22 and 24. See [Actions](https://github.com/alebgl77/VerifyLoop/actions) for actual results. The repository runs from source and has no third-party runtime dependencies.
 
