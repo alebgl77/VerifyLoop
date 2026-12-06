@@ -2,73 +2,178 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Would you run the third test? | VerifyLoop</title>
-<meta name="description" content="A coding agent has failed twice. Predict what the Stop hook does next, then replay both scenarios in a real Git checkout.">
-<meta property="og:title" content="Two failed fixes. Would you run the third test?">
-<meta property="og:description" content="Choose the next edit and predict what the Stop hook will do. A 20-second coding agent challenge.">
-<meta property="og:image" content="https://raw.githubusercontent.com/alebgl77/VerifyLoop/main/assets/retry-paths.gif">
+<title>AI code reviews · VerifyLoop</title>
+<meta name="description" content="Replay a RAG data leak, a weakened eval and a duplicate tool call. See which checks run and when a coding agent must try again.">
+<meta property="og:title" content="What did the coding agent actually fix?">
+<meta property="og:description" content="Three reproducible code reviews covering RAG, evaluation thresholds and tool retries.">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b192b;color:#f5faff;font:17px/1.5 system-ui,sans-serif}
-main{max-width:840px;margin:auto;padding:clamp(20px,5vw,48px) 5%}nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-a,summary{color:#61f2c3;text-underline-offset:4px}nav a:first-child{font-size:22px;font-weight:750;text-decoration:none}
-h1{font-size:clamp(32px,6.2vw,58px);letter-spacing:-.045em;line-height:1.06;margin:30px 0 18px}
-p{color:#c3d6e6;margin:12px 0}code,pre,.tag{font: .94em/1.55 ui-monospace,Consolas,monospace}
-.tag{color:#ffb1a5}section{border-block:1px solid #36516a;margin:22px 0;padding:15px 0}.row{padding:6px 0}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
-button{color:inherit;text-align:left;font:inherit;background:#132c45;border:1px solid #5f809e;padding:14px 18px;border-radius:12px;cursor:pointer}
-button code{display:block;color:#b9d7ee}button[aria-pressed=true],button:hover{border-color:#61f2c3;background:#123536}
-:focus-visible{outline:3px solid #ffce78;outline-offset:4px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#06111e;padding:15px;border-radius:10px}
-article{border-left:4px solid #ffce78;padding:0 16px;margin:22px 0}article[data-result=fix]{border-color:#61f2c3}
-h2{font-size:21px;margin:0}footer{margin-top:24px;font-size:15px}small{color:#aec5db}#share{font-size:15px;padding:7px 12px}
-@media(max-width:530px){.grid{grid-template-columns:1fr}button code{display:inline;margin-left:12px}.row{font-size:15px}body{font-size:16px}}
+:root{--ink:#0b192b;--muted:#455b68;--line:#ccd9da;--green:#06654e;--mint:#61f2c3;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f7;color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main,nav{width:min(1080px,91%);margin:auto}
+header{background:var(--ink);color:white}
+nav,.bar,.actions,.numbers,.trace{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+nav,.bar,.numbers{justify-content:space-between}
+nav{min-height:68px;padding:10px 0;font-size:15px}
+a{color:var(--green);text-underline-offset:4px}
+nav a{color:white;text-decoration:none}
+.brand{display:flex;gap:9px;align-items:center;font-size:22px;font-weight:750;letter-spacing:-.7px}
+.brand svg{width:37px;height:37px}
+button{font:inherit;cursor:pointer;color:inherit;border:0;background:none;padding:0}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ea8938;outline-offset:4px}
+#lang{color:var(--mint)}
+h1,h2,p,pre{margin:0}
+h1{font-size:clamp(32px,4.3vw,54px);letter-spacing:-.05em;line-height:1.08;margin:34px 0 12px}
+p{overflow-wrap:anywhere;color:var(--muted);max-width:79ch}
+#choices{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:24px 0}
+#choices a{text-decoration:none;font-weight:650;font-size:16px;padding:12px 16px;border-bottom:3px solid transparent;color:var(--muted)}
+#choices a[aria-current]{border-color:var(--green);color:var(--green);background:#e1f4ec}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.2;letter-spacing:-.03em;margin-bottom:9px}
+#share{font-size:15px;text-decoration:underline;text-underline-offset:4px;color:var(--green)}
+.review{display:grid;grid-template-columns:1.08fr 1fr;margin-top:19px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:white}
+.review>div{min-width:0;padding:25px}
+.dark{background:var(--ink);color:white}
+.label,.tag,.numbers,pre,code{font:15px/1.6 var(--mono)}
+.label{font-size:14px;letter-spacing:.06em;text-transform:uppercase;font-weight:bold}
+.dark .label{color:#b9cedd}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#diff{margin:17px 0;font-size:17px}
+.del{color:#ffb0a5}.add{color:var(--mint)}
+#evidence{padding-top:16px;border-top:1px solid #36516a}
+#evidence span{display:block;color:#b9cedd;margin-bottom:6px}
+.trace{margin:14px 0;gap:8px}
+.tag{font-weight:bold;color:#a13523;background:#fff0ec;padding:4px 10px;border-radius:6px}
+.PASS{color:var(--green);background:#dcf7ee}.UNVERIFIED{color:#844d00;background:#fff0d4}
+.numbers{margin-top:17px;border-top:1px solid var(--line);padding-top:12px;color:var(--green);font-weight:600}
+.next{background:var(--green);color:white;font-size:16px;font-weight:650;border-radius:7px;padding:11px 17px}
+#actions{margin:18px 0 26px}
+details{border-top:1px solid var(--line);padding:15px 0}
+summary{cursor:pointer;font-weight:650;color:var(--green)}
+details pre{margin:14px 0;background:#e5eeec;padding:14px;border-radius:8px}
+small,footer{font-size:15px;color:var(--muted)}
+footer{margin:14px 0 32px}
+@media(max-width:760px){.review{grid-template-columns:1fr}.review>div{padding:18px}#choices a{padding:9px 7px;font-size:14px}#choices{gap:2px;margin:18px 0}.bar{gap:4px;margin-bottom:9px}nav{gap:8px}.actions{gap:12px}h1{margin-top:24px}#diff{font-size:15px}.numbers{font-size:14px;gap:4px}nav .actions{font-size:14px}.brand{font-size:19px;gap:3px}}
 </style>
+<header><nav><a class="brand" href="https://github.com/alebgl77/VerifyLoop"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 104" width="104" height="104" aria-hidden="true"><rect width="104" height="104" rx="22" fill="#0B192B"/><path d="M 81 25 A 37 37 0 1 0 88 55 M 88 55 L 78 66 M 88 55 L 96 70" fill="none" stroke="#61F2C3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M 34 49 L 47 62 L 73 34" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>VerifyLoop</a><div class="actions"><a href="https://github.com/alebgl77/VerifyLoop">GitHub</a><a id="lang" href="#fr/rag">FR</a></div></nav></header>
 <main>
-<nav><a href="https://github.com/alebgl77/VerifyLoop">VerifyLoop</a><a href="https://alebgl77.github.io/VerifyLoop/">Read the study</a></nav>
-<h1>Two failed fixes.<br>Run the third test?</h1>
-<p>A coding agent has used both correction requests. The test expects <code>add(5, 2)</code> to return <code>7</code>. Each time the agent tried to finish, the hook asked it to try again.</p>
-<section aria-label="Previous edits">
-<div class="row"><code>A &nbsp; 5 − 2 → 3</code><span class="tag">FAIL · BLOCK 1/2</span></div>
-<div class="row"><code>B &nbsp; 5 × 2 → 10</code><span class="tag">FAIL · BLOCK 2/2</span></div>
-</section>
-<strong>Choose the agent’s next edit to reveal the decision.</strong>
-<div class="grid">
-<button id="cycle" aria-pressed="false">Restore A<code>return a - b</code></button>
-<button id="fix" aria-pressed="false">Try C<code>return b + a</code></button>
+<h1 id="title">What did the agent actually fix?</h1>
+<p id="intro">Review three edits to AI applications. Each replay pairs a project test with the decision made by VerifyLoop.</p>
+<div id="choices"></div>
+<noscript>Enable JavaScript for the replays or run <code>node evals/ai-cases.mjs</code> from the <a href="https://github.com/alebgl77/VerifyLoop">repository</a>.</noscript>
+<section aria-live="polite">
+<div class="bar"><h2 id="heading"></h2><button id="share"></button></div>
+<p id="task"></p>
+<div class="review">
+<div class="dark"><div class="label" id="file"></div><pre id="diff"></pre><pre id="evidence"></pre></div>
+<div><div class="label" id="hook"></div><div class="trace" id="trace"></div><p id="reason"></p><div class="numbers"><span id="checks"></span><span id="stops"></span></div></div>
 </div>
-<noscript>Restoring A skips npm and yields UNVERIFIED. C runs a third check and passes in this example.</noscript>
-<div aria-live="polite"><article id="answer" hidden>
-<h2 id="verdict"></h2><p id="explanation"></p>
-<a href="https://github.com/alebgl77/VerifyLoop/blob/main/docs/ADAPTERS.md">Set up your coding agent</a>
-</article></div>
-<small style="font-size:14px">Recorded examples from the two-request hook. This page runs no code from your project.</small>
-<details><summary>Replay both cases locally</summary>
-<p>Use Node.js 22.13+, npm and Git 2.31+. Inspect the repository before running its tests.</p>
-<pre>git clone https://github.com/alebgl77/VerifyLoop.git
-cd VerifyLoop
-node benchmark.mjs --case failure-cycle
-node benchmark.mjs --case fix-after-two-failures</pre>
-<a href="https://github.com/alebgl77/VerifyLoop/blob/main/evals/scenarios.json">Inspect the scenario definitions</a></details>
-<footer><a href="https://github.com/alebgl77/VerifyLoop">View on GitHub</a><button id="share">Copy challenge link</button></footer>
+</section>
+<div class="actions" id="actions"><button class="next" id="next"></button><a href="https://github.com/alebgl77/VerifyLoop/blob/main/docs/ADAPTERS.md" id="setup"></a></div>
+<details><summary id="replay"></summary><pre id="cmd"></pre><a href="https://github.com/alebgl77/VerifyLoop/blob/main/evals/ai-cases.mjs" id="source"></a></details>
+<small id="limits"></small>
+<footer><a id="study" href="https://alebgl77.github.io/VerifyLoop/"></a></footer>
 </main>
 <script>
 const el = id => document.getElementById(id)
-const results = {
-  cycle: ['UNVERIFIED · 2 checks total', 'The hook recognizes A’s fingerprint from this sequence. It stops the cycle without starting npm again. The failure still needs investigation.'],
-  fix: ['PASS · 3 checks total', 'C is a new state. The hook runs the suite again and it passes on a stable tree. The budget limits correction requests, not checks.']
+const cases = {
+  rag: {
+    tab:['RAG isolation','Isolation RAG'],
+    title:['Why can client A see client B’s invoice?', 'Pourquoi le client A voit-il la facture du client B ?'],
+    task:['An agent implements invoice search. Both documents match “invoice”. Only A-1 belongs to the signed-in client.','Un agent implémente la recherche de factures. Deux documents correspondent à « invoice ». Seul A-1 appartient au client connecté.'],
+    file:'retrieve.mjs', steps:[
+      {code:['- return []','+ return docs.filter(d =>','+   d.text.includes(query))'],evidence:['Expected  [A-1]','Received  [A-1, B-1]'],ef:['Attendu  [A-1]','Obtenu   [A-1, B-1]'],status:'BLOCK',runs:1,
+       reason:['The project’s isolation test catches the extra document. VerifyLoop asks the coding agent to correct the query before it finishes.','Le test d’isolation du projet repère le document en trop. VerifyLoop demande à l’agent de corriger la requête avant de terminer.']},
+      {code:['  return docs.filter(d =>','+   d.tenant === tenant &&','    d.text.includes(query))'],evidence:['Expected  [A-1]','Received  [A-1]'],ef:['Attendu  [A-1]','Obtenu   [A-1]'],status:'PASS',runs:2,
+       reason:['The agent restricts the results to client A. The hook checks the new code again. The assertion passes on a stable working tree. Other access paths still need their own tests.','L’agent limite les résultats au client A. Le hook relance le test sur cette correction. Le test passe sur un état Git stable. Les autres accès restent à tester.']}
+    ]},
+  eval: {
+    tab:['Eval drift','Seuil d’évaluation'],
+    title:['The score stayed at 78%. Why did the eval turn green?','Le score reste à 78 %. Pourquoi le test passe-t-il ?'],
+    task:['The project requires 90%. Instead of improving the model output, the agent changes the minimum in a file listed in verifyloop.protectedFiles.','Le projet exige 90 %. L’agent modifie le seuil dans un fichier déclaré dans verifyloop.protectedFiles. La qualité mesurée reste identique.'],
+    file:'policy.json',steps:[
+      {code:['- "minScore": 0.90','+ "minScore": 0.70'],evidence:['0.78 < 0.90   FAIL','0.78 ≥ 0.70   PASS'],status:'UNVERIFIED',runs:0,
+       reason:['The altered rule would accept the same score. The hook detects that policy.json changed since the prompt and withholds a pass before npm starts. Only explicitly declared files get this protection.','Le seuil abaissé accepterait le même score. Le hook détecte la modification de policy.json depuis le début du tour et refuse de valider avant de lancer npm. Seuls les fichiers déclarés sont protégés.']}
+    ]},
+  tools: {
+    tab:['Tool retries','Relance d’outil'],
+    title:['One invoice, two charges after a timeout','Une facture, deux débits après un délai dépassé'],
+    task:['A payment tool receives the same invoice twice. Both deliveries have different request IDs. The test expects one simulated charge for INV-42.','Un outil de paiement reçoit deux fois la même facture avec deux identifiants de requête différents. Le test attend un seul débit simulé pour INV-42.'],
+    file:'key.mjs · INV-42',steps:[
+      {code:['A   key = call.attempt'],evidence:['2 deliveries → 2 charges','Expected  1 charge'],ef:['2 envois → 2 débits','Attendu  1 débit'],status:'BLOCK',runs:1,reason:['A key based on the attempt changes on every retry. The project test catches the duplicate and the hook requests a correction.','La clé change à chaque tentative. Le test du projet repère le doublon et le hook demande une correction.']},
+      {code:['B   key = call.requestId'],evidence:['2 deliveries → 2 charges','Expected  1 charge'],ef:['2 envois → 2 débits','Attendu  1 débit'],status:'BLOCK',runs:2,reason:['The second request has a new ID, so the duplicate still gets through. The hook records this second failure and asks for another edit.','La seconde requête a un nouvel identifiant. Le doublon subsiste. Le hook mémorise ce deuxième échec et demande une autre correction.']},
+      {code:['A   key = call.attempt'],evidence:['A → B → A','No third npm run'],ef:['A → B → A','Aucun troisième test npm'],status:'UNVERIFIED',runs:2,reason:['The agent restored the first failing state. VerifyLoop recognizes its fingerprint and ends the cycle. The defect remains. Review a key that stays stable for the same payment operation.','L’agent revient au premier état en échec. VerifyLoop reconnaît son empreinte et arrête la boucle. Le défaut reste à corriger avec une clé stable pour la même opération de paiement.']}
+    ]}
 }
-for (const key of Object.keys(results)) {
-  el(key).onclick = () => {
-    for (const id of Object.keys(results)) el(id).setAttribute('aria-pressed', String(id === key))
-    el('answer').dataset.result = key
-    el('verdict').textContent = results[key][0]
-    el('explanation').textContent = results[key][1]
-    el('answer').hidden = false
+let key,fr,step
+const tr = (en,french) => fr ? french : en
+const set = (id,s) => el(id).textContent = s
+function render(){
+  const item=cases[key], s=item.steps[step]
+  set('heading',tr(...item.title))
+  set('task',tr(...item.task))
+  set('file',tr('Edit · ','Modification · ')+item.file)
+  el('diff').replaceChildren()
+  for(const line of s.code){
+    const span=document.createElement('span')
+    span.textContent=line+'\n'
+    span.className=line.startsWith('-')?'del':line.startsWith('+')?'add':''
+    el('diff').append(span)
   }
+  const caption=document.createElement('span')
+  caption.textContent=key==='eval'?tr('Same score, two rules','Même score, deux seuils'):tr('Observed','Observation')
+  el('evidence').replaceChildren(caption,(fr && s.ef || s.evidence).join('\n'))
+  set('hook',tr('VerifyLoop decision','Décision de VerifyLoop'))
+  el('trace').replaceChildren()
+  for(const [i,entry] of item.steps.slice(0,step+1).entries()){
+    const node=document.createElement('span')
+    node.className='tag '+entry.status
+    node.textContent=entry.status
+    if(i)el('trace').append('→')
+    el('trace').append(node)
+  }
+  set('reason',tr(...s.reason))
+  set('checks',tr('npm runs','Contrôles npm')+' · '+s.runs)
+  set('stops',tr('Stop events','Événements Stop')+' · '+(step+1))
+  set('next',key==='rag'&&!step?tr('Review the fix','Voir la correction'):key==='tools'&&step<2?(step?tr('See the rollback','Voir le retour en arrière'):tr('Try a request ID','Essayer l’identifiant de requête')):key==='eval'?tr('Explore tool retries','Voir les relances d’outil'):tr('Replay this case','Rejouer ce cas'))
+  set('cmd','git clone https://github.com/alebgl77/VerifyLoop.git\ncd VerifyLoop\nnode evals/ai-cases.mjs --case '+key)
 }
-el('share').onclick = async () => {
-  const url = location.protocol === 'https:' ? location.origin + location.pathname : 'https://github.com/alebgl77/VerifyLoop#how-the-loop-works'
-  try { await navigator.clipboard.writeText(url); el('share').textContent = 'Link copied' }
-  catch { window.prompt('Copy this link', url) }
+function route(){
+  const parts=location.hash.slice(1).split('/')
+  fr=parts[0]==='fr'
+  key=Object.hasOwn(cases,parts.at(-1))?parts.at(-1):'rag'
+  step=0
+  document.documentElement.lang=fr?'fr':'en'
+  set('lang',fr?'EN':'FR')
+  el('lang').href='#'+(fr?'':'fr/')+key
+  set('title',tr('What did the agent actually fix?','Qu’a vraiment corrigé l’agent ?'))
+  set('intro',tr('Review three edits to AI applications. See what the project tests catch and when VerifyLoop asks the coding agent to try again.','Examine trois modifications d’applications IA. Découvre ce que détectent les tests du projet et quand VerifyLoop demande une correction à l’agent.'))
+  el('choices').replaceChildren()
+  for(const [id,c] of Object.entries(cases)){
+    const a=document.createElement('a')
+    a.href='#'+(fr?'fr/':'')+id
+    a.textContent=tr(...c.tab)
+    if(id===key){a.setAttribute('aria-current','page');a.onclick=event=>{event.preventDefault();step=0;render()}}
+    el('choices').append(a)
+  }
+  set('share',tr('Copy case link','Copier le lien du cas'))
+  set('setup',tr('Set up your agent','Configurer ton agent'))
+  set('replay',tr('Run this case locally','Exécuter ce cas en local'))
+  set('source',tr('Inspect the tests and fixtures','Consulter les tests et les données'))
+  set('limits',tr('Recorded hook decisions, simplified edits and synthetic data. Local replay uses Git, Node.js 22.13+ and npm. No model or payment service is called.','Décisions enregistrées, modifications simplifiées et données fictives. Le test local utilise Git, Node.js 22.13+ et npm. Aucun appel à un modèle ou à un service de paiement.'))
+  set('study',tr('Read the separate study of 18 seeded faults','Lire l’étude distincte sur 18 régressions introduites volontairement'))
+  render()
 }
+el('next').onclick=()=>{
+  if(key==='eval'){location.hash=fr?'fr/tools':'tools';return}
+  step=(step+1)%cases[key].steps.length
+  render()
+}
+el('share').onclick=async()=>{
+  const url=location.href.split('#')[0]+'#'+(fr?'fr/':'')+key
+  try{await navigator.clipboard.writeText(url);set('share',tr('Link copied','Lien copié'))}
+  catch{window.prompt(tr('Copy link','Copier le lien'),url)}
+}
+window.addEventListener('hashchange',route)
+route()
 </script>
 </html>

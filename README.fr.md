@@ -6,7 +6,9 @@
 
 VerifyLoop lance les contrôles de ton projet après les modifications d’un agent de développement. Si un test échoue et que l’agent n’a rien changé, le moteur évite de relancer indéfiniment la même commande.
 
-[**Essayer le défi en 20 secondes**](https://alebgl77.github.io/VerifyLoop/challenge.html) · Après deux échecs, faut-il relancer les tests ? Démo en anglais.
+**Rejouer une revue de code IA** · [Fuite de données entre clients dans un RAG](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/rag) · [Seuil d’évaluation abaissé](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/eval) · [Double débit après une relance](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/tools)
+
+Ces cas utilisent des données fictives et le vrai hook. Après clonage, lance `node evals/ai-cases.mjs` pour reproduire les trois scénarios hors ligne.
 
 ## Les 18 solutions passaient. Nous avons introduit des défauts.
 

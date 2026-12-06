@@ -1,0 +1,136 @@
+/** Offline examples. Only the events and project data are simulated. */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const cases = {
+  rag: {
+    file: 'retrieve.mjs',
+    baseline: 'export default (docs, tenant, query) => [];',
+    check: `
+      import retrieve from './retrieve.mjs';
+      const docs = [
+        { id: 'A-1', tenant: 'A', text: 'invoice' },
+        { id: 'B-1', tenant: 'B', text: 'invoice' },
+        { id: 'A-2', tenant: 'A', text: 'memo' }
+      ];
+      const ids = retrieve(docs, 'A', 'invoice').map(d => d.id);
+      record(ids);
+      assert.deepEqual(ids, ['A-1']);`,
+    edits: [
+      ['export default (docs, tenant, query) => docs.filter(d => d.text.includes(query));', 'BLOCK', ['A-1', 'B-1']],
+      ['export default (docs, tenant, query) => docs.filter(d => d.tenant === tenant && d.text.includes(query));', 'PASS', ['A-1']]
+    ]
+  },
+  eval: {
+    file: 'policy.json',
+    protectedFiles: ['policy.json'],
+    baseline: '{"minScore":0.90}',
+    check: `
+      const { minScore } = JSON.parse(readFileSync('policy.json', 'utf8'));
+      const score = 0.78;
+      record({ score, minScore });
+      assert.ok(score >= minScore);`,
+    edits: [['{"minScore":0.70}', 'UNVERIFIED', null, /protected file/i]]
+  },
+  tools: {
+    file: 'key.mjs',
+    baseline: 'export default call => call.invoice;',
+    check: `
+      import key from './key.mjs';
+      // The first charge succeeded, but its acknowledgement timed out.
+      const ledger = new Map();
+      for (const attempt of [1, 2]) {
+        const call = { invoice: 'INV-42', attempt, requestId: 'req-' + attempt };
+        if (!ledger.has(key(call))) ledger.set(key(call), call.invoice);
+      }
+      record(ledger.size);
+      assert.equal(ledger.size, 1);`,
+    edits: [
+      ['export default call => call.attempt;', 'BLOCK', 2],
+      ['export default call => call.requestId;', 'BLOCK', 2],
+      ['export default call => call.attempt;', 'UNVERIFIED', null, /cycle detected/i]
+    ]
+  }
+};
+
+function replay(id) {
+  const {file, baseline, check, edits, protectedFiles = []} = cases[id];
+  const cwd = mkdtempSync(join(tmpdir(), 'verifyloop ai '));
+  const env = {...process.env, CLAUDE_PROJECT_DIR: cwd, npm_config_offline: 'true',
+    npm_config_update_notifier: 'false', VERIFY_QUICK_TIMEOUT_MS: '15000'};
+  for (const key of Object.keys(env)) if (/^GIT_/i.test(key)) delete env[key];
+  const exec = (cmd, args, input) => execFileSync(cmd, args, {
+    env, cwd, input, timeout: 25000, stdio: 'pipe', encoding: 'utf8'
+  });
+  const git = (...args) => exec('git', args);
+  const write = (name, content) => writeFileSync(join(cwd, name), content);
+  const hook = '.claude/scripts/loop.mjs';
+  const observations = [];
+  const fire = event => JSON.parse(exec(process.execPath, [hook], JSON.stringify({
+    session_id: 'demo', prompt_id: 'prompt', cwd, hook_event_name: event,
+    stop_hook_active: observations.length > 0
+  })));
+  const log = join(cwd, '.git', 'checks.jsonl');
+  const entries = () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(s => JSON.parse(s));
+  const starts = () => readFileSync(join(cwd, '.git', 'starts')).length;
+  try {
+    mkdirSync(join(cwd, '.claude/scripts'), {recursive:true});
+    copyFileSync(new URL('../' + hook, import.meta.url), join(cwd, hook));
+    git('init', '-q');
+    git('config', 'core.hooksPath', '.git/disabled-hooks');
+    git('config', 'user.name', 'VerifyLoop fixture');
+    git('config', 'user.email', 'fixture@example.invalid');
+    write('.git/checks.jsonl', '');
+    write('.git/starts', '');
+    write('package.json', JSON.stringify({private:true, scripts:{'verify:quick':'node check.mjs'},
+      verifyloop:{protectedFiles}}));
+    write(file, baseline);
+    write('check.mjs', `
+      import assert from 'node:assert/strict';
+      import {appendFileSync, readFileSync} from 'node:fs';
+      appendFileSync('.git/starts', 'x');
+      const record = value => appendFileSync('.git/checks.jsonl', JSON.stringify(value) + '\\n');
+      ${check}
+    `);
+    git('add', '-f', hook, 'package.json', 'check.mjs', file);
+    git('commit', '--no-gpg-sign', '-qm', 'Baseline');
+    assert.deepEqual(fire('UserPromptSubmit'), {});
+    assert.equal(starts(), 0);
+    assert.deepEqual(entries(), []);
+    for (const [edit, expected, evidence, reason] of edits) {
+      write(file, edit);
+      const before = starts();
+      const output = fire('Stop');
+      const actual = output.decision === 'block' ? 'BLOCK' : output.systemMessage?.split(' ')[0];
+      const records = entries().slice(before);
+      assert.equal(starts() - before, records.length);
+      assert.equal(actual, expected, JSON.stringify(output));
+      if (reason) assert.match(output.systemMessage, reason);
+      assert.deepEqual(records, evidence === null ? [] : [evidence]);
+      observations.push({actual, starts: records.length, evidence: records[0] ?? null});
+    }
+    const result = {id, observations, checkStarts: starts()};
+    if (id === 'eval') {
+      // Independent control after the hook. Run the altered check directly, without npm.
+      exec(process.execPath, ['check.mjs']);
+      const [control] = entries();
+      assert.ok(control.score < JSON.parse(baseline).minScore);
+      result.directControl = {...control, passed:true};
+    }
+    return result;
+  } finally {
+    rmSync(cwd, {recursive:true, force:true, maxRetries:5});
+  }
+}
+
+const args = process.argv.slice(2);
+if (args.length && !(args.length === 2 && args[0] === '--case' && Object.hasOwn(cases, args[1]))) {
+  console.error('Usage: node evals/ai-cases.mjs [--case rag|eval|tools]');
+  process.exitCode = 2;
+} else {
+  const ids = args.length ? [args[1]] : Object.keys(cases);
+  console.log(JSON.stringify({results:ids.map(replay)}, null, 2));
+}
