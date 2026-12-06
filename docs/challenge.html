@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Would you run the third test? | VerifyLoop</title>
+<meta name="description" content="A coding agent has failed twice. Predict what the Stop hook does next, then replay both scenarios in a real Git checkout.">
+<meta property="og:title" content="Two failed fixes. Would you run the third test?">
+<meta property="og:description" content="Choose the next edit and predict what the Stop hook will do. A 20-second coding agent challenge.">
+<meta property="og:image" content="https://raw.githubusercontent.com/alebgl77/VerifyLoop/main/assets/retry-paths.gif">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b192b;color:#f5faff;font:17px/1.5 system-ui,sans-serif}
+main{max-width:840px;margin:auto;padding:clamp(20px,5vw,48px) 5%}nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a,summary{color:#61f2c3;text-underline-offset:4px}nav a:first-child{font-size:22px;font-weight:750;text-decoration:none}
+h1{font-size:clamp(32px,6.2vw,58px);letter-spacing:-.045em;line-height:1.06;margin:30px 0 18px}
+p{color:#c3d6e6;margin:12px 0}code,pre,.tag{font: .94em/1.55 ui-monospace,Consolas,monospace}
+.tag{color:#ffb1a5}section{border-block:1px solid #36516a;margin:22px 0;padding:15px 0}.row{padding:6px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+button{color:inherit;text-align:left;font:inherit;background:#132c45;border:1px solid #5f809e;padding:14px 18px;border-radius:12px;cursor:pointer}
+button code{display:block;color:#b9d7ee}button[aria-pressed=true],button:hover{border-color:#61f2c3;background:#123536}
+:focus-visible{outline:3px solid #ffce78;outline-offset:4px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#06111e;padding:15px;border-radius:10px}
+article{border-left:4px solid #ffce78;padding:0 16px;margin:22px 0}article[data-result=fix]{border-color:#61f2c3}
+h2{font-size:21px;margin:0}footer{margin-top:24px;font-size:15px}small{color:#aec5db}#share{font-size:15px;padding:7px 12px}
+@media(max-width:530px){.grid{grid-template-columns:1fr}button code{display:inline;margin-left:12px}.row{font-size:15px}body{font-size:16px}}
+</style>
+<main>
+<nav><a href="https://github.com/alebgl77/VerifyLoop">VerifyLoop</a><a href="https://alebgl77.github.io/VerifyLoop/">Read the study</a></nav>
+<h1>Two failed fixes.<br>Run the third test?</h1>
+<p>A coding agent has used both correction requests. The test expects <code>add(5, 2)</code> to return <code>7</code>. Each time the agent tried to finish, the hook asked it to try again.</p>
+<section aria-label="Previous edits">
+<div class="row"><code>A &nbsp; 5 − 2 → 3</code><span class="tag">FAIL · BLOCK 1/2</span></div>
+<div class="row"><code>B &nbsp; 5 × 2 → 10</code><span class="tag">FAIL · BLOCK 2/2</span></div>
+</section>
+<strong>Choose the agent’s next edit to reveal the decision.</strong>
+<div class="grid">
+<button id="cycle" aria-pressed="false">Restore A<code>return a - b</code></button>
+<button id="fix" aria-pressed="false">Try C<code>return b + a</code></button>
+</div>
+<noscript>Restoring A skips npm and yields UNVERIFIED. C runs a third check and passes in this example.</noscript>
+<div aria-live="polite"><article id="answer" hidden>
+<h2 id="verdict"></h2><p id="explanation"></p>
+<a href="https://github.com/alebgl77/VerifyLoop/blob/main/docs/ADAPTERS.md">Set up your coding agent</a>
+</article></div>
+<small style="font-size:14px">Recorded examples from the two-request hook. This page runs no code from your project.</small>
+<details><summary>Replay both cases locally</summary>
+<p>Use Node.js 22.13+, npm and Git 2.31+. Inspect the repository before running its tests.</p>
+<pre>git clone https://github.com/alebgl77/VerifyLoop.git
+cd VerifyLoop
+node benchmark.mjs --case failure-cycle
+node benchmark.mjs --case fix-after-two-failures</pre>
+<a href="https://github.com/alebgl77/VerifyLoop/blob/main/evals/scenarios.json">Inspect the scenario definitions</a></details>
+<footer><a href="https://github.com/alebgl77/VerifyLoop">View on GitHub</a><button id="share">Copy challenge link</button></footer>
+</main>
+<script>
+const el = id => document.getElementById(id)
+const results = {
+  cycle: ['UNVERIFIED · 2 checks total', 'The hook recognizes A’s fingerprint from this sequence. It stops the cycle without starting npm again. The failure still needs investigation.'],
+  fix: ['PASS · 3 checks total', 'C is a new state. The hook runs the suite again and it passes on a stable tree. The budget limits correction requests, not checks.']
+}
+for (const key of Object.keys(results)) {
+  el(key).onclick = () => {
+    for (const id of Object.keys(results)) el(id).setAttribute('aria-pressed', String(id === key))
+    el('answer').dataset.result = key
+    el('verdict').textContent = results[key][0]
+    el('explanation').textContent = results[key][1]
+    el('answer').hidden = false
+  }
+}
+el('share').onclick = async () => {
+  const url = location.protocol === 'https:' ? location.origin + location.pathname : 'https://github.com/alebgl77/VerifyLoop#how-the-loop-works'
+  try { await navigator.clipboard.writeText(url); el('share').textContent = 'Link copied' }
+  catch { window.prompt('Copy this link', url) }
+}
+</script>
+</html>
