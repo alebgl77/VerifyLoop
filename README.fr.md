@@ -51,6 +51,18 @@ Si deux versions A et B échouent et que l’agent revient à A, VerifyLoop sign
 
 Dans le `package.json` racine, ajoute par exemple `"verifyloop": { "protectedFiles": ["test/paiement.test.mjs"] }`. La liste est vide par défaut. Le hook compare les fichiers déclarés à leur état au début du tour. La CLI utilise le dernier commit, il faut donc y enregistrer la configuration et les fichiers après revue. Modifier une assertion protégée ou retirer sa déclaration entraîne **UNVERIFIED**. [Détails et limites](docs/ENGINE.md#protected-files).
 
+## Ajouter ou rejouer une régression
+
+Le [catalogue des scénarios](evals/scenarios.json) décrit les actions, les décisions attendues et le nombre de contrôles à lancer. Le [moteur d’évaluation](evals/runner.mjs) réalise les opérations dans des dépôts temporaires. Le hook installé reste autonome.
+
+```sh
+node benchmark.mjs --list
+node benchmark.mjs --case failure-cycle
+node benchmark.mjs --case protected-assertion --json
+```
+
+Pour ajouter un cas avec les actions existantes, modifie uniquement le catalogue. Le [guide du moteur](docs/ENGINE.md#component-boundaries) indique où intervenir pour changer les règles de vérification.
+
 ## Interpréter les résultats
 
 - **PASS** — la commande est passée sur un état de travail stable. Vérifie séparément le comportement et le commit candidat.

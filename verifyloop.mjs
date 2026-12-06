@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // VerifyLoop runs a project's own checks. It never calls an AI provider.
 import { randomUUID } from 'node:crypto';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync,
   renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fingerprint, protectedDigest, protectedPaths, stopTree } from './.claude/scripts/loop.mjs';
+import { fingerprint, protectedDigest, protectedPaths, runNpm } from './.claude/scripts/loop.mjs';
 import { parseArgs } from 'node:util';
 
 const kit = dirname(fileURLToPath(import.meta.url));
@@ -22,8 +22,6 @@ Run from a trusted project root. Labels are public report metadata.
 Exit codes   0 passed or completed   1 check failed   2 unverified or invalid request`;
 const env = { ...process.env, CI: 'true', GIT_OPTIONAL_LOCKS: '0' };
 for (const k of ['NODE_TEST_CONTEXT','GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_COMMON_DIR']) delete env[k];
-const win = process.platform === 'win32';
-const timeout = Math.min(90000, Math.max(100, Number(env.VERIFY_QUICK_TIMEOUT_MS) || 90000));
 class Notice extends Error {}
 function requireThat(ok, msg) { if (!ok) throw new Notice(msg); }
 function explain(e) { return e instanceof Notice ? e.message : 'Operation unavailable. Check Git, Node.js, npm and file permissions.'; }
@@ -78,32 +76,13 @@ function reference(cwd, head) {
   } catch { throw new Notice('A protected file or declaration is invalid, missing or differs from HEAD. Review the reference.'); }
 }
 
-function npm(cwd, versionOnly = false) {
-  const args = versionOnly ? ['--version'] : ['run','verify:quick'];
-  const child = spawn(win ? 'cmd.exe' : 'npm',win ? ['/d','/s','/c','npm '+args.join(' ')] : args,
-    {cwd,env,stdio:'ignore',windowsHide:true,detached:!win});
-  return new Promise((resolve,reject) => {
-    const limit = versionOnly ? 6000 : timeout;
-    let timedOut = false, grace;
-    const expiry = new Notice('npm timed out after '+limit+' ms.');
-    const timer = setTimeout(() => {
-      timedOut = true;
-      stopTree(child);
-      // Allow close to release file handles, but never hang on an unkillable child.
-      grace = setTimeout(()=>{child.unref(); reject(expiry);},1000);
-    },limit);
-    child.once('error',()=>{
-      clearTimeout(timer);
-      if (!timedOut) reject(new Notice('Could not start npm. Check PATH.'));
-    });
-    child.once('close',code=>{
-      clearTimeout(timer);
-      clearTimeout(grace);
-      if (timedOut) reject(expiry);
-      else if (code === null) reject(new Notice('npm was interrupted.'));
-      else resolve(code);
-    });
-  });
+async function npm(cwd, versionOnly = false) {
+  let result;
+  try { result = await runNpm(cwd,env,versionOnly); }
+  catch { throw new Notice('Could not start npm. Check PATH.'); }
+  if (result.kind === 'timeout') throw new Notice('npm timed out after '+result.limit+' ms.');
+  if (result.code === null || result.signal) throw new Notice('npm was interrupted.');
+  return result.code;
 }
 
 async function verify(cwd) {
