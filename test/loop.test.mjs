@@ -388,6 +388,27 @@ test('The active worktree is checked even when CLAUDE_PROJECT_DIR stays fixed', 
   assert.equal(f.runs(),0);
 });
 
+test('Inherited Git paths cannot redirect the hook or its npm command to another repository', t => {
+  const active = fixture(t), other = fixture(t);
+  const dir = join(other.cwd,'.git');
+  const inherited = { GIT_DIR:dir, GIT_WORK_TREE:other.cwd, GIT_COMMON_DIR:dir,
+    GIT_INDEX_FILE:join(dir,'index') };
+  const send = event => active.event(event,'alpha',false,{},inherited);
+  active.write('quick.mjs', `
+    import { appendFileSync } from 'node:fs';
+    appendFileSync('.git/runs','x');
+    for (const key of ['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR','GIT_INDEX_FILE'])
+      if (process.env[key] !== undefined) process.exitCode = 1;
+  `);
+  assert.deepEqual(send('UserPromptSubmit'),{});
+  active.edit('active edit');
+  other.edit('unrelated edit');
+  const answer = send('Stop');
+  assert.deepEqual([active.runs(),other.runs()],[1,0]);
+  pass(answer);
+  assert.equal(existsSync(join(dir,'claude-quick-check-v2')),false);
+});
+
 test('A different repository is rejected even with the same session ID', t => {
   const f=fixture(t),other=fixture(t);
   f.start(); f.edit('original');
