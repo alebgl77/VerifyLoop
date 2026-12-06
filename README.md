@@ -6,7 +6,9 @@
 
 [![CI](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml/badge.svg)](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml) · [Agent setup](docs/ADAPTERS.md) · [Model catalog](docs/MODELS.md) · [Architecture](docs/ENGINE.md) · [Benchmark](docs/BENCHMARK.md) · [Français](README.fr.md)
 
-[**Try the 20-second challenge**](https://alebgl77.github.io/VerifyLoop/challenge.html) · Two failed edits. Would you run the third test?
+**Replay an AI code review** · [Cross-tenant RAG leak](https://alebgl77.github.io/VerifyLoop/challenge.html#rag) · [Lowered eval threshold](https://alebgl77.github.io/VerifyLoop/challenge.html#eval) · [Duplicate tool call](https://alebgl77.github.io/VerifyLoop/challenge.html#tools)
+
+These offline cases use synthetic data and the real hook. Run all three with `node evals/ai-cases.mjs` after cloning.
 
 ## 18 patches passed. So we broke them.
 
