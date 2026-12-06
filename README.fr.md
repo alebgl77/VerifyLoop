@@ -43,6 +43,14 @@ Pour Claude Code, lance `node /opt/VerifyLoop/verifyloop.mjs init` puis ajoute `
 
 Les 13 noms de modèles servent à renseigner les rapports. Les tests rejouent des événements simulés et utilisent de vrais dépôts Git. Ils ne comparent pas les performances des modèles. Seule la commande explicite de lancement de Muse ou une intervention de ton agent peut solliciter un modèle dans ces parcours.
 
+## Détecter une correction qui tourne en rond
+
+Si deux versions A et B échouent et que l’agent revient à A, VerifyLoop signale le cycle et évite un troisième lancement. Une version C différente est vérifiée normalement. Le [benchmark](docs/BENCHMARK.md) reproduit les deux parcours avec de vrais tests npm. Les échecs transitoires peuvent être revérifiés manuellement.
+
+## Protéger les tests de référence
+
+Dans le `package.json` racine, ajoute par exemple `"verifyloop": { "protectedFiles": ["test/paiement.test.mjs"] }`. La liste est vide par défaut. Le hook compare les fichiers déclarés à leur état au début du tour. La CLI utilise le dernier commit, il faut donc y enregistrer la configuration et les fichiers après revue. Modifier une assertion protégée ou retirer sa déclaration entraîne **UNVERIFIED**. [Détails et limites](docs/ENGINE.md#protected-files).
+
 ## Interpréter les résultats
 
 - **PASS** — la commande est passée sur un état de travail stable. Vérifie séparément le comportement et le commit candidat.

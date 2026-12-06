@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // VerifyLoop runs a project's own checks. It never calls an AI provider.
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync,
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync,
   renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fingerprint, protectedDigest, protectedPaths, stopTree } from './.claude/scripts/loop.mjs';
 import { parseArgs } from 'node:util';
 
 const kit = dirname(fileURLToPath(import.meta.url));
@@ -50,33 +51,31 @@ function script(cwd) {
   return value;
 }
 
-// Hash the committed tree plus Git-visible changes, including edits to dirty files.
 function snapshot(cwd) {
-  const head = git(cwd,'rev-parse','--verify','HEAD').trim();
-  const hash = createHash('sha256').update(git(cwd,'rev-parse','HEAD^{tree}').trim());
-  const rows = git(cwd,'status','--porcelain=v2','--no-renames','--untracked-files=all',
-    '--ignore-submodules=none','-z').split('\0').filter(Boolean).sort();
-  const removed = new Set();
-  let partial = false;
-  for (const row of rows) {
-    const match = /^1 (..) (?:[^ ]+ ){6}([\s\S]+)$/.exec(row);
-    requireThat(match || row.startsWith('? '), 'Resolve Git conflicts before verification.');
-    const name = match ? match[2] : row.slice(2);
-    requireThat(!name.includes('\uFFFD'), 'A file name could not be decoded as UTF-8.');
-    if (match?.[1][0] === 'D') removed.add(name);
-    if ((match && !match[1].includes('.')) || (!match && removed.has(name))) partial = true;
-    const path = join(cwd,name);
-    const info = stat(path);
-    hash.update(JSON.stringify([row,info?.mode ?? null]));
-    if (!info) continue;
-    if (info.isSymbolicLink()) hash.update(readlinkSync(path,{encoding:'buffer'}));
-    else {
-      requireThat(info.isFile() && info.size <= 32*1024*1024,
-        'Review modified submodules, special files or changes larger than 32 MiB manually.');
-      hash.update(createHash('sha256').update(readFileSync(path)).digest());
-    }
-  }
-  return {head, fingerprint:hash.digest('hex'),partial};
+  const {head,hash,partial} = fingerprint(cwd,(...args) => git(cwd,...args));
+  return {head,fingerprint:hash,partial};
+}
+
+// The standalone CLI has no Submit event. Use the committed declaration and
+// require each protected path to have a matching, tracked working copy.
+function reference(cwd, head) {
+  try {
+    const paths = protectedPaths(JSON.parse(text(join(cwd,'package.json'))));
+    const committed = git(cwd,'ls-tree',head,'--','package.json')
+      ? protectedPaths(JSON.parse(git(cwd,'show',head+':package.json'))) : [];
+    if (JSON.stringify(paths) !== JSON.stringify(committed)) throw new Error();
+    if (!paths.length) return null;
+    const hash = protectedDigest(cwd,paths);
+    const tracked = git(cwd,'--literal-pathspecs','ls-tree','-r','-z','--name-only',head,'--',...paths)
+      .split('\0').filter(Boolean).sort();
+    if (JSON.stringify(paths) !== JSON.stringify(tracked)) throw new Error();
+    // Git diff can silently omit assume-unchanged and skip-worktree entries.
+    const index = git(cwd,'--literal-pathspecs','ls-files','-v','-z','--',...paths)
+      .split('\0').filter(Boolean);
+    if (index.length !== paths.length || index.some(row => !row.startsWith('H '))) throw new Error();
+    git(cwd,'--literal-pathspecs','diff','--quiet','--no-ext-diff',head,'--',...paths);
+    return hash;
+  } catch { throw new Notice('A protected file or declaration is invalid, missing or differs from HEAD. Review the reference.'); }
 }
 
 function npm(cwd, versionOnly = false) {
@@ -85,17 +84,23 @@ function npm(cwd, versionOnly = false) {
     {cwd,env,stdio:'ignore',windowsHide:true,detached:!win});
   return new Promise((resolve,reject) => {
     const limit = versionOnly ? 6000 : timeout;
+    let timedOut = false, grace;
+    const expiry = new Notice('npm timed out after '+limit+' ms.');
     const timer = setTimeout(() => {
-      try {
-        if (win) execFileSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore',timeout:3000});
-        else process.kill(-child.pid,'SIGKILL');
-      } catch { try { child.kill('SIGKILL'); } catch {} }
-      reject(new Notice('npm timed out after '+limit+' ms.'));
+      timedOut = true;
+      stopTree(child);
+      // Allow close to release file handles, but never hang on an unkillable child.
+      grace = setTimeout(()=>{child.unref(); reject(expiry);},1000);
     },limit);
-    child.once('error',()=>{clearTimeout(timer);reject(new Notice('Could not start npm. Check PATH.'));});
+    child.once('error',()=>{
+      clearTimeout(timer);
+      if (!timedOut) reject(new Notice('Could not start npm. Check PATH.'));
+    });
     child.once('close',code=>{
       clearTimeout(timer);
-      if (code === null) reject(new Notice('npm was interrupted.'));
+      clearTimeout(grace);
+      if (timedOut) reject(expiry);
+      else if (code === null) reject(new Notice('npm was interrupted.'));
       else resolve(code);
     });
   });
@@ -108,8 +113,10 @@ async function verify(cwd) {
     rootOnly(cwd);
     const recipe = script(cwd);
     result.before = snapshot(cwd);
+    const protectedBefore = reference(cwd,result.before.head);
     result.code = await npm(cwd);
     result.after = snapshot(cwd);
+    requireThat(reference(cwd,result.after.head) === protectedBefore,'Protected files changed during verification.');
     requireThat(recipe === script(cwd) && result.before.head === result.after.head &&
       result.before.fingerprint === result.after.fingerprint, 'The repository changed during verification. Inspect the changes and run again.');
     if (result.code !== 0) {

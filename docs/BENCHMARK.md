@@ -1,6 +1,6 @@
 # Hook reliability benchmark
 
-Does VerifyLoop request a correction after a real assertion failure? Does it skip redundant checks? Does it withhold a pass when the tested files differ from the staged change? This benchmark compares decisions and check counts against fixed expectations in 16 temporary Git repositories.
+Does VerifyLoop request a correction after a real assertion failure? Does it skip redundant checks? Does it withhold a pass when the tested files differ from the staged change? This benchmark compares decisions and check counts against fixed expectations in 19 temporary Git repositories.
 
 ## Run locally
 
@@ -29,6 +29,9 @@ The check writes a marker under the temporary Git directory every time its body 
 | Change committed before Stop | PASS | 1 |
 | Failed assertion followed by a fix | BLOCK → PASS | 2 |
 | Unchanged failure | BLOCK → UNVERIFIED | 1 |
+| Failure cycle A → B → A | BLOCK → BLOCK → UNVERIFIED | 2 |
+| Failures A → B, then a new fix C | BLOCK → BLOCK → PASS | 3 |
+| Broken addition and protected assertion replaced with `assert.ok(true)` | UNVERIFIED | 0 |
 | Three different failing edits | BLOCK → BLOCK → UNVERIFIED | 3 |
 | Repeated success, failure, then return to earlier code | PASS → CACHED → BLOCK → PASS | 3 |
 | Staged code fails, working copy passes | UNVERIFIED | 1 |
@@ -38,7 +41,7 @@ The check writes a marker under the temporary Git directory every time its body 
 | Stop without a baseline | UNVERIFIED | 0 |
 | Background agent active, then finished | UNVERIFIED → PASS | 1 |
 
-A fully matching run has **16 matched scenarios, 24 Stop events, 15 check starts and zero unexpected passes**. These are the expected counts for this fixture set. The command prints the measurements for your machine.
+A fully matching run has **19 matched scenarios, 31 Stop events, 20 check starts and zero unexpected passes**. These are the expected counts for this fixture set. The command prints the measurements for your machine.
 
 ## Read the output
 

@@ -1,5 +1,5 @@
 // Local Codex, Gemini, Qwen and Kimi command hooks. The shared engine owns all
-// repository state, script checks, timeouts and the two-continuation budget.
+// repository state, script checks, timeouts and continuation budgets.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
@@ -42,6 +42,7 @@ function run(host, request) {
   const input = {
     hook_event_name: start ? 'UserPromptSubmit' : 'Stop',
     session_id: host + ':' + request.session_id,
+    max_blocks: kimi ? 1 : 2,
     prompt_id: codex ? request.turn_id : qwen ? request.prompt_id : undefined,
     background_tasks: qwen && Array.isArray(request.background_tasks)
       ? request.background_tasks.map(t => ({type: t?.agent_type ? 'subagent' : 'other'})) : undefined,
@@ -78,7 +79,7 @@ function kimiOutput(request, answer) {
   if (answer.decision === 'block' && request.stop_hook_active === false) {
     return {hookSpecificOutput: {
       permissionDecision:'deny',
-      permissionDecisionReason:answer.reason.replace('Retry 1/2.', 'Single Kimi retry.') +
+      permissionDecisionReason:answer.reason.replace('Retry 1/1.', 'Single Kimi retry.') +
         ' Run the check manually before reporting success. Kimi allows only one continuation.'
     }};
   }
