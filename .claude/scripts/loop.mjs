@@ -24,7 +24,7 @@ const projectEnv = projectEnvironment(process.env);
 const git = (...args) => execFileSync('git', args, {
   cwd: root, timeout: 6000, maxBuffer: 16 * 1024 * 1024,
   stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8',
-  env: {...projectEnv, GIT_OPTIONAL_LOCKS: '0'}
+  env: {...projectEnv, GIT_OPTIONAL_LOCKS: '0', GIT_NO_REPLACE_OBJECTS:'1'}
 });
 
 // HEAD tree plus content of every Git-visible deviation, even already dirty files.
@@ -67,27 +67,94 @@ export function protectedPaths(manifest) {
   return [...new Set(list)].sort();
 }
 
-// Hash content even for explicitly declared files ignored by Git. Never follow links.
-export function protectedDigest(cwd, paths) {
-  if (!paths.length) return null;
-  const hash = sha().update(JSON.stringify(paths));
-  for (const name of paths) {
-    let file = cwd, info;
-    for (const part of name.split('/')) {
-      file = join(file,part);
-      info = lstatSync(file,{throwIfNoEntry:false});
-      if (!info || info.isSymbolicLink()) throw Error('A protected file is missing or linked.');
+// Only explicitly declared, flat numeric policies can change automatically.
+// Convert every bound to "larger is stricter" so no gain can offset a loss.
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+export function thresholdRules(manifest) {
+  const paths = protectedPaths(manifest);
+  const rules = manifest.verifyloop?.thresholds;
+  if (rules === undefined) return [];
+  if (!object(rules)) throw Error('Invalid verifyloop.thresholds.');
+  return Object.keys(rules).sort().map(name => {
+    const fields = rules[name];
+    if (!paths.includes(name) || !object(fields) || !Object.keys(fields).length)
+      throw Error('Threshold files must be declared in protectedFiles with explicit bounds.');
+    return [name, Object.keys(fields).sort().map(key => {
+      if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key) || !['min','max'].includes(fields[key]))
+        throw Error('Invalid threshold key or direction.');
+      return [key, fields[key]];
+    })];
+  });
+}
+
+export function bounds(source, fields) {
+  // No nested values, escaped names, duplicate keys or rounded decimals.
+  const invalid = () => { throw Error('Expected exactly the declared numeric threshold fields.'); };
+  if (source.length > 65536 || source.includes('\\') || source.split(':').length !== fields.length + 1) invalid();
+  const data = JSON.parse(source, (key, value, context) => {
+    if (typeof value === 'number') {
+      const token = context.source;
+      if (token.length > 32 || !/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(token) ||
+          Math.abs(value) > Number.MAX_SAFE_INTEGER ||
+          String(value) !== token.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')) invalid();
     }
-    if (!info.isFile() || info.size > 32 * 1024 * 1024)
-      throw Error('Protected files must be regular files up to 32 MiB each.');
-    hash.update(sha().update(readFileSync(file)).digest());
+    return value;
+  });
+  if (!object(data) || Object.keys(data).length !== fields.length) invalid();
+  const values = fields.map(([key, direction]) => {
+    if (!Object.hasOwn(data,key) || !Number.isFinite(data[key])) invalid();
+    return direction === 'min' ? data[key] : -data[key];
+  });
+  return {values,hash:digest(source.replace(/\r\n/g,'\n'))};
+}
+
+export function monotone(previous, next) {
+  return Array.isArray(previous) && previous.length === next.length &&
+    previous.every((file,i) => {
+      const current = next[i];
+      return Array.isArray(file?.values) && file.values.length === current.values.length &&
+        file.values.every((v,j) => Number.isFinite(v) && current.values[j] >= v) &&
+        (file.hash === current.hash || file.values.some((v,j) => current.values[j] > v));
+    });
+}
+
+function protectedBytes(cwd, name) {
+  let file = cwd, info;
+  for (const part of name.split('/')) {
+    file = join(file,part);
+    info = lstatSync(file,{throwIfNoEntry:false});
+    if (!info || info.isSymbolicLink()) throw Error('A protected file is missing or linked.');
   }
-  return hash.digest('hex');
+  if (!info.isFile() || info.size > 32 * 1024 * 1024)
+    throw Error('Protected files must be regular files up to 32 MiB each.');
+  return readFileSync(file);
+}
+
+export function protectionSnapshot(cwd, manifest) {
+  const paths = protectedPaths(manifest);
+  const rules = thresholdRules(manifest);
+  const map = new Map(rules);
+  const fixed = sha().update(JSON.stringify([paths,rules]));
+  const values = [];
+  const state = sha();
+  for (const name of paths) {
+    const bytes = protectedBytes(cwd,name);
+    const hash = sha().update(bytes).digest();
+    state.update(hash);
+    if (map.has(name)) {
+      values.push(bounds(bytes.toString('utf8'),map.get(name)));
+    } else fixed.update(hash);
+  }
+  const policy = paths.length ? fixed.digest('hex') : null;
+  return {policy,values,hash:state.update(policy ?? '').digest('hex')};
 }
 
 function protection() {
-  const manifest = JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
-  return protectedDigest(root,protectedPaths(manifest));
+  return protectionSnapshot(root,JSON.parse(readFileSync(join(root,'package.json'),'utf8')));
+}
+
+function stateKey(hash, policy) {
+  return policy.values.length ? digest(hash + policy.hash) : hash;
 }
 
 function recipe() {
@@ -199,12 +266,12 @@ async function main() {
   }
   const reserved = transaction(reserve);
   if (!reserved.run) return reserved;
-  const {s,run,before,partial,head,started,note,failures} = reserved;
+  const {s,run,before,partial,head,started,note,failures,policy} = reserved;
   let result, after, protectionChanged;
   try {
     result = await runNpm(root,projectEnv);
     after = fingerprint();
-    protectionChanged = protection() !== (s.protection ?? null);
+    protectionChanged = protection().hash !== policy.hash || recipe() !== s.recipe;
   } catch (e) {
     transaction(current => {
       if (current.turn === s.turn && current.running === run)
@@ -224,9 +291,11 @@ async function main() {
       const carry = !!s.base && !s.finished && !s.closed;
       const turn = randomUUID();
       save({invalid:true,turn,prompt});
-      const base = carry ? s.base : fingerprint().hash;
+      const policy = carry ? null : protection();
+      const base = carry ? s.base : stateKey(fingerprint().hash,policy);
       save({turn,prompt,base,recipe:carry ? s.recipe : recipe(),blocks:carry ? s.blocks : 0,
-        protection:carry ? s.protection : protection(),failures:carry ? failures : []});
+        protection:carry ? s.protection : policy.policy,bounds:carry ? s.bounds : policy.values,
+        failures:carry ? failures : []});
       return {};
     }
     if (!s.base || !s.turn || !Number.isInteger(s.blocks) || s.blocks < 0 || s.blocks > 2)
@@ -238,12 +307,16 @@ async function main() {
       return warn('An agent or workflow is still running. Resume verification when it finishes.');
     const note = background.length ? ' A background task is running. This result applies only to the current snapshot.' : '';
     if (s.closed) return warn('The verification loop has ended. Run the check manually.');
-    if (protection() !== (s.protection ?? null)) {
+    const policy = protection();
+    if (policy.policy !== (s.protection ?? null) || !monotone(s.bounds ?? [],policy.values)) {
       save({...s,closed:true,passed:null});
       return warn('A protected file or its declaration changed. Review the reference before starting a new turn.');
     }
-    const {hash:before,partial,head} = fingerprint();
-    if (before === s.base) {
+    const {hash,partial,head} = fingerprint();
+    const before = stateKey(hash,policy);
+    // Keep the strongest attempted bounds across failures and retries.
+    s = {...s,bounds:policy.values};
+    if (before === s.base && recipe() === s.recipe) {
       save({...s,finished:true,passed:null});
       return {};
     }
@@ -262,7 +335,7 @@ async function main() {
     const started = Date.now();
     const run = randomUUID();
     save({...s,running:run,passed:null,finished:false});
-    return {s,run,before,partial,head,started,note,failures};
+    return {s,run,before,partial,head,started,note,failures,policy};
   }
 
   function publish(current) {
@@ -270,10 +343,10 @@ async function main() {
       return warn('Another prompt or check superseded this run.');
     const next = {...s,passed:null,finished:false};
     const decision = decideCheck({result,protectionChanged,partial,blocks:s.blocks,limit,
-      changed:after.hash !== before || after.head !== head});
+      changed:stateKey(after.hash,policy) !== before || after.head !== head});
     if (decision === 'protected') {
       save({...next,closed:true});
-      return warn('A protected file or its declaration changed during verification.');
+      return warn('A protected file, its declaration or an npm script changed during verification.');
     }
     if (decision === 'partial') {
       save({...next,finished:true});

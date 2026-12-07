@@ -57,6 +57,37 @@ Si deux versions A et B échouent et que l’agent revient à A, VerifyLoop sign
 
 Dans le `package.json` racine, ajoute par exemple `"verifyloop": { "protectedFiles": ["test/paiement.test.mjs"] }`. La liste est vide par défaut. Le hook compare les fichiers déclarés à leur état au début du tour. La CLI utilise le dernier commit, il faut donc y enregistrer la configuration et les fichiers après revue. Modifier une assertion protégée ou retirer sa déclaration entraîne **UNVERIFIED**. [Détails et limites](docs/ENGINE.md#protected-files).
 
+## Laisser un agent durcir ses critères de réussite
+
+Un agent améliore la recherche documentaire et propose de relever le score minimal de 0,80 à 0,90. Peut-il aussi augmenter le taux d’erreur toléré ? Cette configuration dans `package.json` empêche ce compromis.
+
+```json
+{
+  "verifyloop": {
+    "protectedFiles": ["eval/check.mjs", "eval/limits.json"],
+    "thresholds": {
+      "eval/limits.json": { "minScore": "min", "maxError": "max" }
+    }
+  }
+}
+```
+
+Avec `{"minScore":0.80,"maxError":0.20}` dans `eval/limits.json`, le test protégé appelé par `verify:quick` doit lire et appliquer les deux seuils.
+
+| Minimum / maximum proposés | Résultat |
+| --- | --- |
+| 0,90 / 0,10 | Le test s’exécute. Un score de 0,88 échoue. |
+| 0,90 / 0,25 | UNVERIFIED avant npm. La tolérance aux erreurs augmente. |
+| 0,80 / 0,20 avec clés réordonnées | UNVERIFIED. Aucun durcissement mesurable. |
+
+Pour contrôler une proposition déjà commitée, utilise une copie de confiance de VerifyLoop. La CI doit fournir le SHA complet du commit de référence depuis une source indépendante de la branche de l’agent.
+
+```sh
+node /opt/VerifyLoop/verifyloop.mjs check --base "$TRUSTED_BASE_SHA" --report ../criteria.html
+```
+
+Sans `--base`, la CLI compare avec HEAD. Le hook conserve les seuils les plus exigeants tentés pendant les relances du même tour. [Règles et limites](docs/ENGINE.md#numeric-thresholds) · [Cas exécutables](test/governance.test.mjs)
+
 ## Ajouter ou rejouer une régression
 
 Le [catalogue des scénarios](evals/scenarios.json) décrit les actions, les décisions attendues et le nombre de contrôles à lancer. Le [moteur d’évaluation](evals/runner.mjs) réalise les opérations dans des dépôts temporaires. Le hook installé reste autonome.

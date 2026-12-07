@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // VerifyLoop runs a project's own checks. It never calls an AI provider.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync,
   renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fingerprint, projectEnvironment, protectedDigest, protectedPaths, runNpm } from './.claude/scripts/loop.mjs';
+import { fingerprint, projectEnvironment, bounds, monotone, protectionSnapshot, protectedPaths, thresholdRules, runNpm } from './.claude/scripts/loop.mjs';
 import { parseArgs } from 'node:util';
 
 const kit = dirname(fileURLToPath(import.meta.url));
@@ -15,7 +15,7 @@ const target = process.cwd();
 const usage = `VerifyLoop · local verification for Git projects
   node verifyloop.mjs doctor
   node verifyloop.mjs demo
-  node verifyloop.mjs check [--agent LABEL] [--model LABEL] [--report PATH.html]
+  node verifyloop.mjs check [--base FULL_COMMIT_SHA] [--agent LABEL] [--model LABEL] [--report PATH.html]
   node verifyloop.mjs init [--apply]
 
 Run from a trusted project root. Labels are public report metadata.
@@ -30,7 +30,7 @@ const text = path => readFileSync(path, 'utf8');
 const isObject = v => v && typeof v === 'object' && !Array.isArray(v);
 function git(cwd, ...args) {
   try {
-    return execFileSync('git', args, {cwd, env, timeout:6000, encoding:'utf8',
+    return execFileSync('git', args, {cwd, env:{...env,GIT_NO_REPLACE_OBJECTS:'1'}, timeout:6000, encoding:'utf8',
       maxBuffer:16*1024*1024, stdio:['ignore','pipe','pipe']});
   } catch { throw new Notice('Git command failed. Use a Git repository with an initial commit.'); }
 }
@@ -54,26 +54,81 @@ function snapshot(cwd) {
   return {head,fingerprint:hash,partial};
 }
 
-// The standalone CLI has no Submit event. Use the committed declaration and
-// require each protected path to have a matching, tracked working copy.
-function reference(cwd, head) {
+// Compare the trusted commit, candidate commit and working copy independently.
+// A restored checkout must never hide a weakened policy committed on a branch.
+function reference(cwd, head, base) {
+  const run = (...args) => git(cwd,'--literal-pathspecs',...args);
+  const read = (ref,path) => run('cat-file','blob',ref+':'+path);
+  if (base !== undefined) {
+    requireThat(/^[0-9a-f]+$/.test(base) && base.length === head.length &&
+      run('cat-file','-t',base).trim() === 'commit', 'Supply the full SHA of an available trusted commit.');
+  }
   try {
-    const paths = protectedPaths(JSON.parse(text(join(cwd,'package.json'))));
-    const committed = git(cwd,'ls-tree',head,'--','package.json')
-      ? protectedPaths(JSON.parse(git(cwd,'show',head+':package.json'))) : [];
-    if (JSON.stringify(paths) !== JSON.stringify(committed)) throw new Error();
-    if (!paths.length) return null;
-    const hash = protectedDigest(cwd,paths);
-    const tracked = git(cwd,'--literal-pathspecs','ls-tree','-r','-z','--name-only',head,'--',...paths)
-      .split('\0').filter(Boolean).sort();
-    if (JSON.stringify(paths) !== JSON.stringify(tracked)) throw new Error();
-    // Git diff can silently omit assume-unchanged and skip-worktree entries.
-    const index = git(cwd,'--literal-pathspecs','ls-files','-v','-z','--',...paths)
-      .split('\0').filter(Boolean);
-    if (index.length !== paths.length || index.some(row => !row.startsWith('H '))) throw new Error();
-    git(cwd,'--literal-pathspecs','diff','--quiet','--no-ext-diff',head,'--',...paths);
-    return hash;
-  } catch { throw new Notice('A protected file or declaration is invalid, missing or differs from HEAD. Review the reference.'); }
+    const current = JSON.parse(text(join(cwd,'package.json')));
+    const snapshot = protectionSnapshot(cwd,current);
+    const paths = protectedPaths(current);
+    const rules = thresholdRules(current);
+    const committed = run('ls-tree',head,'--','package.json')
+      ? JSON.parse(read(head,'package.json')) : {};
+    const trusted = base === undefined || base === head ? committed : JSON.parse(read(base,'package.json'));
+    function declaration(m) {
+      const scripts = paths.length || base !== undefined
+        ? Object.keys(m.scripts ?? {}).sort().map(key => [key,m.scripts[key]]) : [];
+      return JSON.stringify([protectedPaths(m),thresholdRules(m),scripts]);
+    }
+    const expected = declaration(trusted);
+    if (declaration(committed) !== expected || declaration(current) !== expected) throw Error();
+    if (!paths.length && base === undefined) return snapshot;
+    const files = [...new Set([...paths,'package.json'])].sort();
+    if (!stat(join(cwd,'package.json'))?.isFile()) throw Error();
+    const tree = ref => {
+      const rows = run('ls-tree','-z',ref,'--',...files).split('\0').filter(Boolean);
+      const entries = new Map();
+      for (const row of rows) {
+        const match = /^(100644|100755) blob ([a-f0-9]+)\t([\s\S]+)$/.exec(row);
+        if (!match) throw Error();
+        entries.set(match[3],{mode:match[1],oid:match[2]});
+      }
+      if (entries.size !== files.length || files.some(f => !entries.has(f))) throw Error();
+      return entries;
+    };
+    const candidate = tree(head);
+    const original = base && base !== head ? tree(base) : candidate;
+    const numeric = new Map(rules);
+    for (const name of files) {
+      const a = original.get(name), b = candidate.get(name);
+      if (a.mode !== b.mode || (a.oid !== b.oid && paths.includes(name) && !numeric.has(name))) throw Error();
+    }
+    // Git diffs may hide edits behind clean filters or cached file metadata.
+    // Compare actual bytes with the index for fixed files and every staged edit.
+    const index = run('ls-files','-v','--stage','-z','--',...files).split('\0').filter(Boolean);
+    if (index.length !== files.length) throw Error();
+    for (const row of index) {
+      const match = /^H (100644|100755) ([a-f0-9]+) 0\t([\s\S]+)$/.exec(row);
+      if (!match) throw Error();
+      const [,mode,oid,name] = match;
+      const entry = candidate.get(name);
+      const fixed = paths.includes(name) && !numeric.has(name);
+      if (!entry || mode !== entry.mode || (fixed && oid !== entry.oid)) throw Error();
+      if (!fixed && oid === entry.oid) continue;
+      const bytes = readFileSync(join(cwd,name));
+      const blob = data => createHash(oid.length === 64 ? 'sha256' : 'sha1')
+        .update('blob '+data.length+'\0').update(data).digest('hex');
+      if (blob(bytes) !== oid && (bytes.includes(0) ||
+          blob(Buffer.from(bytes.toString('latin1').replace(/\r\n/g,'\n'),'latin1')) !== oid)) throw Error();
+    }
+    const valuesAt = ref => rules.map(([name,fields]) => bounds(read(ref,name),fields));
+    const atHead = valuesAt(head);
+    const initial = base && base !== head ? valuesAt(base) : atHead;
+    if (!monotone(atHead,snapshot.values) || !monotone(initial,atHead))
+      throw new Notice('Each edited threshold file must tighten at least one bound and relax none. Review the proposed criteria independently.');
+    snapshot.tightened = snapshot.values.reduce((count,file,i) =>
+      count + file.values.filter((value,j) => value > initial[i].values[j]).length,0);
+    return snapshot;
+  } catch (e) {
+    if (e instanceof Notice) throw e;
+    throw new Notice('Protected files, declarations or npm scripts differ from the reference or cannot be verified.');
+  }
 }
 
 async function npm(cwd, versionOnly = false) {
@@ -85,17 +140,19 @@ async function npm(cwd, versionOnly = false) {
   return result.code;
 }
 
-async function verify(cwd) {
+async function verify(cwd,base) {
   const started = Date.now();
   const result = {status:'UNVERIFIED',exit:2,at:new Date(started).toISOString()};
   try {
     rootOnly(cwd);
     const recipe = script(cwd);
     result.before = snapshot(cwd);
-    const protectedBefore = reference(cwd,result.before.head);
+    const protectedBefore = reference(cwd,result.before.head,base);
+    result.base = base ?? result.before.head;
+    result.tightened = protectedBefore.tightened ?? 0;
     result.code = await npm(cwd);
     result.after = snapshot(cwd);
-    requireThat(reference(cwd,result.after.head) === protectedBefore,'Protected files changed during verification.');
+    requireThat(reference(cwd,result.after.head,base).hash === protectedBefore.hash,'Protected files changed during verification.');
     requireThat(recipe === script(cwd) && result.before.head === result.after.head &&
       result.before.fingerprint === result.after.fingerprint, 'The repository changed during verification. Inspect the changes and run again.');
     if (result.code !== 0) {
@@ -115,6 +172,7 @@ function report(r, options) {
   }[c]));
   const accent = {PASS:'#066a57',FAIL:'#ac2338',UNVERIFIED:'#915400'}[r.status];
   const cells = [['Duration',r.duration],['npm exit code',r.code],['HEAD',r.before?.head.slice(0,12)],
+    ['Criteria baseline',r.base],['Tightened bounds',r.tightened],
     ['Agent label',options.agent],['Model label',options.model],['Runtime',process.version]];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -233,10 +291,14 @@ async function main() {
   if (!cmd || ['help','--help','-h'].includes(cmd)) {console.log(usage);return 0;}
   requireThat(['doctor','check','init','demo'].includes(cmd),usage);
   const type = {type:'string'};
-  const options = cmd==='check' ? {agent:type,model:type,report:type} : cmd==='init' ? {apply:{type:'boolean'}} : {};
+  const options = cmd==='check' ? {agent:type,model:type,report:type,base:{...type,multiple:true}} : cmd==='init' ? {apply:{type:'boolean'}} : {};
   let values;
   try { ({values}=parseArgs({args,options,strict:true,allowPositionals:false})); }
   catch { throw new Notice(usage); }
+  if (values.base !== undefined) {
+    requireThat(values.base.length === 1,'Supply exactly one trusted --base commit.');
+    values.base = values.base[0];
+  }
   if (cmd==='doctor') {
     console.log('Node.js '+process.version);
     rootOnly(target);
@@ -254,9 +316,10 @@ async function main() {
     if (values.report!==undefined) requireThat(/\.html?$/i.test(values.report) &&
       !stat(values.report) && stat(dirname(resolve(values.report)))?.isDirectory(),
       'Choose a new .html file in an existing directory. Existing files are never overwritten.');
-    const r = await verify(target);
+    const r = await verify(target,values.base);
     if (values.report) writeFileSync(values.report,report(r,values),{flag:'wx',mode:0o600});
     console.log(r.status+' · '+r.duration+' · '+r.reason);
+    if (r.base && (values.base || r.tightened)) console.log('Criteria baseline '+r.base+' · tightened bounds '+r.tightened);
     if (values.report) console.log('HTML report saved.');
     return r.exit;
   }
