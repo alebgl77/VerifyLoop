@@ -50,15 +50,29 @@ Ignored untracked files, environment changes and external services fall outside 
 
 Set `verifyloop.protectedFiles` in the root `package.json` to an array of exact project-relative paths with forward slashes. No default files, directory expansion or globs. Use regular files up to 32 MiB each. Missing files, symlinks, parent traversal and invalid declarations prevent verification.
 
-The hook hashes the sorted, deduplicated names and their SHA-256 content digests at Submit, before any skip or cached success, and after the check. Only the aggregate digest enters session state. Explicitly protected ignored files are included. A change to the file set or content returns UNVERIFIED. Review intentional updates before starting another turn. Changes already present at Submit are part of that baseline.
+The hook hashes the sorted, deduplicated names and their SHA-256 content digests at Submit, before any skip or cached success, and after the check. For fixed files, only aggregate hashes enter session state. Explicitly protected ignored files are included. A change to the file set or fixed content returns UNVERIFIED. Review intentional updates before starting another turn. Changes already present at Submit are part of that baseline.
 
 The standalone CLI has no Submit event. It checks the declaration and Git-tracked files against HEAD and compares content digests across the run. An ignored, untracked reference has no committed baseline. The CLI and hook share Git fingerprinting, protected-file validation and process-tree termination. Keep the engine file alongside the CLI in its original directory.
 
 This check cannot detect edits reverted between observations or guarantee that the command executes every assertion. Use independent CI for the candidate commit. The adaptive behavior stays within a pending sequence. After two different failures the guidance asks the agent to reconsider its diagnosis. No model calls, cross-project history or automatic test rewrites are involved.
 
+## Numeric thresholds
+
+An optional `verifyloop.thresholds` map names a subset of `protectedFiles`. Each entry lists every field of a flat JSON object and its direction. A minimum (`min`) can rise. A maximum (`max`) can fall. Each edited file must improve at least one bound without weakening any other bound. Only CRLF versus LF is ignored for this comparison. A change while npm runs invalidates the evidence, even if stricter.
+
+Use simple ASCII keys beginning with a letter, followed by letters, digits, hyphens or underscores. Use plain decimal numbers that round-trip through JavaScript's decimal representation, up to 32 characters each and within the safe integer magnitude. Trailing fractional zeros are accepted. Duplicate, escaped, extra or missing keys, nested objects, exponent notation and threshold files over 65,536 characters are rejected.
+
+The hook stores the signed numeric bounds and file digests at Submit and before running each accepted attempt. After a failure, lowering a minimum from 0.95 to 0.91 is rejected even if the turn began at 0.80. A fresh turn can establish a new baseline. Upgrade installed hook copies explicitly, preserving local settings.
+
+For CI, pass exactly one `--base` with the full lowercase ID of a reviewed commit available locally. The CLI checks that commit against HEAD, then HEAD against the working copy. It checks the declared paths, directions and npm scripts and rejects staged protected edits that differ from the working copy. Fixed files are checked against Git blob IDs, allowing CRLF checkout conversion for text. The report records the baseline and number of tightened bounds for admitted proposals. The CLI does not retain history between commands or inspect intermediate commits.
+
+Use a trusted verifier and workflow outside the proposed changes. Protect the evaluator, test data and dependencies that define the metric. VerifyLoop checks how declared numbers move. It cannot prove that the evaluator reads them, that the dataset is representative or that unprotected code is honest. Run untrusted project scripts in isolation without secrets. A legitimate change to a metric definition requires separate review.
+
+Run `node --test test/governance.test.mjs` to reproduce the decisions in temporary Git repositories.
+
 ## Session and runtime limits
 
-Each session keeps hashes, identifiers and counters under `claude-quick-check-v2/` inside its worktree's Git directory. The engine discards test output and does not store prompt text. A pending baseline can survive another submission, so even a question after interruption may trigger checks. Choose a separate worktree per task. A local per-session directory lock protects reservation and publication. npm runs outside the lock. Concurrent Stop events for the same active check receive UNVERIFIED. A newer submit can supersede the previous result. Separate sessions are independent. If a hook is killed while holding the lock, start a fresh session. VerifyLoop never steals a lock based on elapsed time.
+Each session keeps hashes, optional numeric bounds, identifiers and counters under `claude-quick-check-v2/` inside its worktree's Git directory. The engine discards test output and does not store prompt text. A pending baseline can survive another submission, so even a question after interruption may trigger checks. Choose a separate worktree per task. A local per-session directory lock protects reservation and publication. npm runs outside the lock. Concurrent Stop events for the same active check receive UNVERIFIED. A newer submit can supersede the previous result. Separate sessions are independent. If a hook is killed while holding the lock, start a fresh session. VerifyLoop never steals a lock based on elapsed time.
 
 Each Git command has 6 seconds. The quick check has 90 seconds by default. Set `VERIFY_QUICK_TIMEOUT_MS` to shorten it. On Windows the timeout handler tries taskkill and, if that fails, an optional PowerShell 7 process-tree stop. Shutdown can add up to 6.5 seconds. Detached or protected processes can outlive the timeout. Run `npm run verify:quick` manually with `CI=true` for diagnostic output. Only enable hooks on trusted code. Changed called programs can execute with your privileges even if the script name stays the same.
 

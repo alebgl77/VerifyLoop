@@ -89,6 +89,37 @@ Choose the files that must remain unchanged in the root `package.json`. The defa
 
 The hook compares these files with their contents at prompt submission. The standalone CLI compares them with HEAD, so commit your reviewed policy and reference files first. Changing a protected assertion or removing its declaration yields **UNVERIFIED**, even if the command could pass. [Reference rules and limitations](docs/ENGINE.md#protected-files).
 
+## Let an agent tighten evaluation criteria
+
+A retrieval agent improves its score and raises the minimum from 0.80 to 0.90. Can it also increase the error budget? With this configuration in `package.json`, VerifyLoop rejects that trade-off.
+
+```json
+{
+  "verifyloop": {
+    "protectedFiles": ["eval/check.mjs", "eval/limits.json"],
+    "thresholds": {
+      "eval/limits.json": { "minScore": "min", "maxError": "max" }
+    }
+  }
+}
+```
+
+Start with `{"minScore":0.80,"maxError":0.20}` in `eval/limits.json`. The protected evaluator must read and enforce both limits in `verify:quick`.
+
+| Proposed minimum / maximum | Outcome |
+| --- | --- |
+| 0.90 / 0.10 | Run the evaluator. A score of 0.88 fails. |
+| 0.90 / 0.25 | UNVERIFIED before npm. The error budget grew. |
+| 0.80 / 0.20 with reordered keys | UNVERIFIED. No measurable improvement. |
+
+For a committed proposal, run a trusted copy of VerifyLoop with the full reviewed commit ID supplied by CI outside the agent's branch.
+
+```sh
+node /opt/VerifyLoop/verifyloop.mjs check --base "$TRUSTED_BASE_SHA" --report ../criteria.html
+```
+
+Without `--base`, the CLI compares against HEAD. The hook retains the strongest attempted limits during retries. [Rules and trust boundaries](docs/ENGINE.md#numeric-thresholds) · [Executable cases](test/governance.test.mjs)
+
 ## Install the Claude Code hooks
 
 ```sh
