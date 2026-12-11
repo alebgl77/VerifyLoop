@@ -27,3 +27,19 @@ test('AI example selection accepts only known case IDs', () => {
   assert.equal(selected.status, 0, selected.stderr);
   assert.deepEqual(JSON.parse(selected.stdout).results.map(r => r.id), ['eval']);
 });
+
+
+test('the guided trial explains live decisions and preserves the machine-readable default', () => {
+  const trial = run('--brief');
+  assert.equal(trial.status, 0, trial.stderr);
+  assert.match(trial.stdout, /RAG isolation.*BLOCK -> PASS/);
+  assert.match(trial.stdout, /Evaluation threshold.*UNVERIFIED/);
+  assert.match(trial.stdout, /Tool retries.*BLOCK -> BLOCK -> UNVERIFIED/);
+  assert.match(trial.stdout, /doctor/);
+  assert.match(trial.stdout, /local-trial\.yml/);
+  const selected = run('--brief', '--case', 'eval');
+  assert.equal(selected.status, 0, selected.stderr);
+  assert.match(selected.stdout, /Evaluation threshold.*UNVERIFIED/);
+  assert.doesNotMatch(selected.stdout, /RAG isolation|Tool retries/);
+  assert.equal(run('--brief', '--case', 'unknown').status, 2);
+});

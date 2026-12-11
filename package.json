@@ -9,6 +9,7 @@
   "scripts": {
     "test": "node --test --test-concurrency=2",
     "verify:quick": "node --check verifyloop.mjs && node --check adapters.mjs && node --check .claude/scripts/loop.mjs && node --test test/cli.test.mjs",
+    "try": "node evals/ai-cases.mjs --brief",
     "demo": "node verifyloop.mjs demo",
     "benchmark": "node benchmark.mjs"
   }

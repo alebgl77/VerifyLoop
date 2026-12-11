@@ -1,0 +1,40 @@
+name: Local trial or first project check
+description: Help reproduce a mismatch or a setup blocker with a small, public example.
+title: "[First run] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Describe one reproducible blocker or unexpected result.
+        Omit credentials, paths, private code, personal data and transcripts.
+        Never include raw logs. For the demo, the scripted edits and hook events are simulated.
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where did the problem occur?
+      options:
+        - RAG isolation trial
+        - Evaluation threshold trial
+        - Tool retry trial
+        - Doctor in a separate project
+        - Check in a separate project
+        - Client hook integration
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Node.js, npm and Git versions. Include the client and version only for a real client run.
+      placeholder: "Windows, Node 22.13, npm 10, Git 2.45"
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps and observed result
+      description: Use a synthetic example. Include the command, expected result and observed decision or stopping point.
+      placeholder: |
+        Steps
+        Expected
+        Observed
+    validations:
+      required: true

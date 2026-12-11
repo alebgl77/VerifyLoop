@@ -69,7 +69,14 @@ footer{margin:14px 0 32px}
 </div>
 </section>
 <div class="actions" id="actions"><button class="next" id="next"></button><a href="https://github.com/alebgl77/VerifyLoop/blob/main/docs/ADAPTERS.md" id="setup"></a></div>
-<details><summary id="replay"></summary><pre id="cmd"></pre><a href="https://github.com/alebgl77/VerifyLoop/blob/main/evals/ai-cases.mjs" id="source"></a></details>
+<details open><summary id="replay"></summary>
+<pre id="cmd"></pre>
+<div class="actions">
+<button class="next" type="button" id="copyCmd" aria-live="polite"></button>
+<a href="https://github.com/alebgl77/VerifyLoop/blob/main/evals/ai-cases.mjs" id="source"></a>
+<a href="https://github.com/alebgl77/VerifyLoop/issues/new?template=local-trial.yml" id="report"></a>
+</div>
+</details>
 <small id="limits"></small>
 <footer><a id="study" href="https://alebgl77.github.io/VerifyLoop/"></a></footer>
 </main>
@@ -135,7 +142,8 @@ function render(){
   set('checks',tr('npm runs','Contrôles npm')+' · '+s.runs)
   set('stops',tr('Stop events','Événements Stop')+' · '+(step+1))
   set('next',key==='rag'&&!step?tr('Review the fix','Voir la correction'):key==='tools'&&step<2?(step?tr('See the rollback','Voir le retour en arrière'):tr('Try a request ID','Essayer l’identifiant de requête')):key==='eval'?tr('Explore tool retries','Voir les relances d’outil'):tr('Replay this case','Rejouer ce cas'))
-  set('cmd','git clone https://github.com/alebgl77/VerifyLoop.git\ncd VerifyLoop\nnode evals/ai-cases.mjs --case '+key)
+  set('cmd','git clone --depth 1 https://github.com/alebgl77/VerifyLoop.git\ncd VerifyLoop\nnpm run try -- --case '+key)
+  set('copyCmd',tr('Copy commands','Copier les commandes'))
 }
 function route(){
   const parts=location.hash.slice(1).split('/')
@@ -158,8 +166,9 @@ function route(){
   set('share',tr('Copy case link','Copier le lien du cas'))
   set('setup',tr('Set up your agent','Configurer ton agent'))
   set('replay',tr('Run this case locally','Exécuter ce cas en local'))
+  set('report',tr('Report a mismatch on GitHub (public)','Signaler un écart sur GitHub (public)'))
   set('source',tr('Inspect the tests and fixtures','Consulter les tests et les données'))
-  set('limits',tr('Recorded hook decisions, simplified edits and synthetic data. Local replay uses Git, Node.js 22.13+ and npm. No model or payment service is called.','Décisions enregistrées, modifications simplifiées et données fictives. Le test local utilise Git, Node.js 22.13+ et npm. Aucun appel à un modèle ou à un service de paiement.'))
+  set('limits',tr('This page shows recorded decisions. The commands run the hook in a temporary Git repository with synthetic data. Requires Git 2.31+, Node.js 22.13+ and npm. No API key, installation or model session needed. Keep logs and private data out of public issues.','Cette page présente les décisions enregistrées. Les commandes exécutent le hook dans un dépôt Git temporaire avec des données fictives. Prérequis Git 2.31+, Node.js 22.13+ et npm. Aucune clé API, installation de paquet ou session IA requise. Ne publie ni logs ni données privées.'))
   set('study',tr('Read the separate study of 18 seeded faults','Lire l’étude distincte sur 18 régressions introduites volontairement'))
   render()
 }
@@ -167,6 +176,13 @@ el('next').onclick=()=>{
   if(key==='eval'){location.hash=fr?'fr/tools':'tools';return}
   step=(step+1)%cases[key].steps.length
   render()
+}
+el('copyCmd').onclick=async()=>{
+  const text=el('cmd').textContent
+  try{
+    await navigator.clipboard.writeText(text)
+    if(text===el('cmd').textContent)set('copyCmd',tr('Commands copied','Commandes copiées'))
+  }catch{window.prompt(tr('Copy commands','Copier les commandes'),text)}
 }
 el('share').onclick=async()=>{
   const url=location.href.split('#')[0]+'#'+(fr?'fr/':'')+key

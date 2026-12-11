@@ -8,7 +8,27 @@ VerifyLoop lance les contrôles de ton projet après les modifications d’un ag
 
 **Rejouer une revue de code IA** · [Fuite de données entre clients dans un RAG](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/rag) · [Seuil d’évaluation abaissé](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/eval) · [Double débit après une relance](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/tools)
 
-Ces cas utilisent des données fictives et le vrai hook. Après clonage, lance `node evals/ai-cases.mjs` pour reproduire les trois scénarios hors ligne.
+## Essayer le hook en local
+
+Abaisser le seuil suffit-il pour valider un score insuffisant ? Compare le contrôle direct et la décision du hook avec Git 2.31+, Node.js 22.13+ et npm. Aucune clé API, installation de paquet ou session avec un agent n’est nécessaire.
+
+```sh
+git clone --depth 1 https://github.com/alebgl77/VerifyLoop.git
+cd VerifyLoop
+npm run try
+```
+
+L’essai crée puis supprime des dépôts Git temporaires. Il simule les modifications et les événements du client, puis exécute le hook et vérifie ses décisions.
+
+| Cas | Décisions attendues | Explication |
+| --- | --- | --- |
+| Isolation RAG | **BLOCK → PASS** | Le test détecte la facture d’un autre client. La correction prévue dans le script l’exclut. |
+| Seuil d’évaluation | **UNVERIFIED** | Le score dépasse le nouveau seuil, mais le hook détecte une modification du fichier de règles protégé. |
+| Relances d’outil | **BLOCK → BLOCK → UNVERIFIED** | Le retour à une modification déjà en échec interrompt la boucle. Le double débit simulé reste à corriger. |
+
+[Examiner les scénarios](evals/ai-cases.mjs) · [Vérifier ton projet](#utiliser-le-moteur-avec-ton-agent) · [Signaler un blocage ou un écart](https://github.com/alebgl77/VerifyLoop/issues/new?template=local-trial.yml)
+
+L’essai n’envoie aucun résultat. Les tickets GitHub sont publics. Partage uniquement un exemple minimal et anonymisé.
 
 ## Les 18 solutions passaient. Nous avons introduit des défauts.
 
@@ -18,15 +38,9 @@ Trois agents ont résolu les six mêmes exercices JavaScript. Les 18 premières 
 
 Pour reproduire les 54 observations après clonage, lance `node study/replay.mjs`.
 
-## Essai local
+## Comparer avec la CLI autonome
 
-Avec Git 2.31+, Node.js 22.13+ et npm, lance ces trois commandes.
-
-```sh
-git clone https://github.com/alebgl77/VerifyLoop.git
-cd VerifyLoop
-node verifyloop.mjs demo
-```
+Depuis le même dépôt, lance `node verifyloop.mjs demo` pour voir un test échouer puis réussir sans utiliser de hook.
 
 ![Test en échec, correction du calcul puis réussite](assets/demo.gif)
 

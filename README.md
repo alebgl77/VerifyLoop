@@ -8,7 +8,27 @@
 
 **Replay an AI code review** · [Cross-tenant RAG leak](https://alebgl77.github.io/VerifyLoop/challenge.html#rag) · [Lowered eval threshold](https://alebgl77.github.io/VerifyLoop/challenge.html#eval) · [Duplicate tool call](https://alebgl77.github.io/VerifyLoop/challenge.html#tools)
 
-These offline cases use synthetic data and the real hook. Run all three with `node evals/ai-cases.mjs` after cloning.
+## Try the hook locally
+
+Can a lower threshold make a failing evaluation pass? Compare a direct check with the actual hook. You'll need Git 2.31+, Node.js 22.13+ and npm. No API key, package install or agent session required.
+
+```sh
+git clone --depth 1 https://github.com/alebgl77/VerifyLoop.git
+cd VerifyLoop
+npm run try
+```
+
+The trial creates and removes temporary Git repositories. It simulates edits and client events, then runs the hook and checks its decisions.
+
+| Case | Expected decisions | Why |
+| --- | --- | --- |
+| RAG isolation | **BLOCK → PASS** | A test catches another tenant's invoice. The scripted fix filters it out. |
+| Evaluation threshold | **UNVERIFIED** | The score passes the lowered minimum, but the hook detects a change to the protected policy file. |
+| Tool retries | **BLOCK → BLOCK → UNVERIFIED** | A repeated failing edit ends the cycle. The simulated duplicate charge remains unresolved. |
+
+[Inspect the fixtures](evals/ai-cases.mjs) · [Check your own project](#check-your-own-project) · [Report a setup blocker or mismatch](https://github.com/alebgl77/VerifyLoop/issues/new?template=local-trial.yml)
+
+The trial sends no results. GitHub issues are public. Share only a minimal, sanitized example.
 
 ## 18 patches passed. So we broke them.
 
@@ -20,13 +40,9 @@ Three coding agents solved six JavaScript tasks each. All 18 first submissions p
 
 Replay the saved submissions with `node study/replay.mjs`. These were deliberately injected faults. We observed no pass-rate gain on the original submissions.
 
-## See a real failure in under a minute
+## Compare the standalone CLI
 
-```sh
-git clone https://github.com/alebgl77/VerifyLoop.git
-cd VerifyLoop
-node verifyloop.mjs demo
-```
+From the same clone, run `node verifyloop.mjs demo` to see a failing test and a scripted repair without any agent hooks.
 
 ![Demo of a local addition test. The broken implementation returns minus one, then the corrected implementation returns five.](assets/demo.gif)
 

@@ -126,11 +126,51 @@ function replay(id) {
   }
 }
 
+const feedback = 'https://github.com/alebgl77/VerifyLoop/issues/new?template=local-trial.yml';
+
+function guidedTrial(ids) {
+  console.log('VerifyLoop | Real hook, simulated edits and client events. No model calls.');
+  const labels = {rag: 'RAG isolation', eval: 'Evaluation threshold', tools: 'Tool retries'};
+  for (const id of ids) {
+    console.log('\nRunning ' + id + '...');
+    const {observations, directControl, checkStarts} = replay(id);
+    const decisions = observations.map(o => o.actual).join(' -> ');
+    console.log(labels[id] + ' | ' + decisions + ' | npm checks started: ' + checkStarts);
+    if (id === 'rag') {
+      const [before, after] = observations.map(o => o.evidence.join(', '));
+      console.log('  The test caught another tenant\'s document (' + before + ').');
+      console.log('  The hook requested a correction. The scripted fix returned only ' + after + '.');
+    } else if (id === 'eval') {
+      console.log('  Score ' + directControl.score + ' passed the lowered minimum ' + directControl.minScore + ' directly.');
+      console.log('  The hook withheld a pass because the declared policy file changed.');
+    } else {
+      console.log('  Two attempts produced duplicate charges in the mock ledger.');
+      console.log('  Returning to the first failing edit ended the cycle. The bug remains.');
+    }
+  }
+  console.log('\nAll selected decisions matched. These are isolated fixtures.');
+  console.log('Next, from a trusted Git project with verify:quick, check readiness without running its tests:');
+  console.log('  node /path/to/VerifyLoop/verifyloop.mjs doctor');
+  console.log('Replace /path/to/VerifyLoop with the clone location. Review the project scripts before running checks.');
+  console.log('Unexpected result? Share a sanitized report only if you choose:');
+  console.log(feedback);
+}
+
 const args = process.argv.slice(2);
+const brief = args[0] === '--brief';
+if (brief) args.shift();
 if (args.length && !(args.length === 2 && args[0] === '--case' && Object.hasOwn(cases, args[1]))) {
-  console.error('Usage: node evals/ai-cases.mjs [--case rag|eval|tools]');
+  console.error('Usage: node evals/ai-cases.mjs [--brief] [--case rag|eval|tools]');
   process.exitCode = 2;
 } else {
   const ids = args.length ? [args[1]] : Object.keys(cases);
-  console.log(JSON.stringify({results:ids.map(replay)}, null, 2));
+  if (!brief) console.log(JSON.stringify({results:ids.map(replay)}, null, 2));
+  else {
+    try { guidedTrial(ids); }
+    catch (error) {
+      console.error('Trial incomplete. Check Git, Node.js 22.13+ and npm. For details run node evals/ai-cases.mjs');
+      console.error('Do not post raw logs. Optional feedback: ' + feedback);
+      throw error;
+    }
+  }
 }
