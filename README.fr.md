@@ -1,12 +1,14 @@
-![VerifyLoop](assets/overview.svg)
+[![VerifyLoop — Le score reste à 78 %. Le seuil protégé passe de 90 % à 70 %. Verdict UNVERIFIED.](docs/identity/cover.jpg)](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/eval)
 
 # VerifyLoop en français
 
+VerifyLoop lance les contrôles de ton projet après les modifications d’un agent de développement. Si un test échoue, il peut demander une correction. Il arrête les tentatives si rien ne change.
+
+**[Examiner le changement de seuil →](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/eval)** Le score reste à 78 %. L’agent abaisse le minimum de 90 % à 70 %. Le contrôle direct passe. VerifyLoop détecte la modification du fichier protégé `policy.json` et renvoie **UNVERIFIED** avant de lancer npm.
+
+[Essayer en local](#essayer-le-hook-en-local) · [Fuite de données entre clients dans un RAG](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/rag) · [Double débit après une relance](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/tools)
+
 [English](README.md) · [Intégrations](docs/ADAPTERS.md) · [Modèles](docs/MODELS.md) · [Architecture](docs/ENGINE.md) · [Protocole de test](docs/BENCHMARK.md)
-
-VerifyLoop lance les contrôles de ton projet après les modifications d’un agent de développement. Si un test échoue et que l’agent n’a rien changé, le moteur évite de relancer indéfiniment la même commande.
-
-**Rejouer une revue de code IA** · [Fuite de données entre clients dans un RAG](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/rag) · [Seuil d’évaluation abaissé](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/eval) · [Double débit après une relance](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/tools)
 
 ## Essayer le hook en local
 
@@ -34,7 +36,7 @@ L’essai n’envoie aucun résultat. Les tickets GitHub sont publics. Partage u
 
 Trois agents ont résolu les six mêmes exercices JavaScript. Les 18 premières réponses ont réussi tous les tests. Nous avons ensuite introduit un défaut par solution. Les tests rapides en ont manqué 18 sur 18. La suite complète les a tous repérés, avec ou sans VerifyLoop. Le hook a aussi renvoyé 18 demandes de correction. Aucun gain de réussite n’a été observé sur les réponses originales.
 
-[Explorer les six défauts](https://alebgl77.github.io/VerifyLoop/) · [Lire le protocole](study/protocol.md) · [Examiner les résultats](study/results.json)
+[Explorer les six défauts](https://alebgl77.github.io/VerifyLoop/#explore) · [Lire le protocole](study/protocol.md) · [Examiner les résultats](study/results.json)
 
 Pour reproduire les 54 observations après clonage, lance `node study/replay.mjs`.
 

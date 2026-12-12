@@ -1,12 +1,14 @@
-![VerifyLoop — Run real checks after AI edits. Edit, fail, fix and pass.](assets/overview.svg)
+[![VerifyLoop — Same score. Lower bar. A score of 78% and a protected threshold lowered from 90% to 70%. Verdict: UNVERIFIED.](docs/identity/cover.jpg)](https://alebgl77.github.io/VerifyLoop/challenge.html#eval)
 
 # VerifyLoop
 
-**Did the agent actually fix it?** VerifyLoop runs your project's checks on the files the agent changed. It can ask for a correction after a failed test and stops retrying if nothing changes.
+VerifyLoop runs your project’s checks after an AI coding agent edits files. It can ask for a correction after a failed test and stops retrying if nothing changes.
+
+**[Review the threshold change →](https://alebgl77.github.io/VerifyLoop/challenge.html#eval)** The score stayed at 78%. The agent lowered the minimum from 90% to 70%. A direct check passed. VerifyLoop detected the edit to the protected `policy.json` and returned **UNVERIFIED** before starting npm.
+
+[Try it locally](#try-the-hook-locally) · [Cross-tenant RAG leak](https://alebgl77.github.io/VerifyLoop/challenge.html#rag) · [Duplicate tool call](https://alebgl77.github.io/VerifyLoop/challenge.html#tools)
 
 [![CI](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml/badge.svg)](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml) · [Agent setup](docs/ADAPTERS.md) · [Model catalog](docs/MODELS.md) · [Architecture](docs/ENGINE.md) · [Benchmark](docs/BENCHMARK.md) · [Français](README.fr.md)
-
-**Replay an AI code review** · [Cross-tenant RAG leak](https://alebgl77.github.io/VerifyLoop/challenge.html#rag) · [Lowered eval threshold](https://alebgl77.github.io/VerifyLoop/challenge.html#eval) · [Duplicate tool call](https://alebgl77.github.io/VerifyLoop/challenge.html#tools)
 
 ## Try the hook locally
 
@@ -32,11 +34,11 @@ The trial sends no results. GitHub issues are public. Share only a minimal, sani
 
 ## 18 patches passed. So we broke them.
 
-Three coding agents solved six JavaScript tasks each. All 18 first submissions passed. We then injected six types of regression across those same solutions. **Smoke tests missed all 18. The full suite caught all 18**, both with plain npm and with VerifyLoop. The hook turned each failure into a request to continue.
+Three coding agents solved six JavaScript tasks each. All 18 first submissions passed. We then deliberately introduced one regression per submission, using six types of fault. **Smoke tests missed all 18. The full suite caught all 18**, both with plain npm and with VerifyLoop. The hook issued 18 correction requests.
 
-[**Explore the six faults →**](https://alebgl77.github.io/VerifyLoop/) · [Read the study](study/README.md) · [Inspect all 54 observations](study/results.json)
+[**Explore the six faults →**](https://alebgl77.github.io/VerifyLoop/#explore) · [Read the study](study/README.md) · [Inspect all 54 observations](study/results.json)
 
-[![Seeded faults caught by smoke tests and by the full suite, with and without VerifyLoop](study/comparison.svg)](https://alebgl77.github.io/VerifyLoop/)
+[![Seeded faults caught by smoke tests and by the full suite, with and without VerifyLoop](study/comparison.svg)](https://alebgl77.github.io/VerifyLoop/#study)
 
 Replay the saved submissions with `node study/replay.mjs`. These were deliberately injected faults. We observed no pass-rate gain on the original submissions.
 
