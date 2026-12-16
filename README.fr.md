@@ -10,6 +10,12 @@ VerifyLoop lance les contrôles de ton projet après les modifications d’un ag
 
 [English](README.md) · [Intégrations](docs/ADAPTERS.md) · [Modèles](docs/MODELS.md) · [Architecture](docs/ENGINE.md) · [Protocole de test](docs/BENCHMARK.md)
 
+## VerifyLoop Review
+
+**Quel paiement a disparu ?** Lance `npm run review` à la racine du dépôt. Une clé constante passe le test de relance sur une seule facture. Ajoute une deuxième facture et le même code ignore son paiement. Le hook demande une correction. Avec une clé par facture, chaque paiement apparaît une seule fois.
+
+Le [scénario](evals/ai-cases.mjs) affiche les identifiants attendus et enregistrés à chaque étape. Le registre est simulé, les modifications sont scriptées et chaque facture doit être réglée en une fois.
+
 ## Essayer le hook en local
 
 Abaisser le seuil suffit-il pour valider un score insuffisant ? Compare le contrôle direct et la décision du hook avec Git 2.31+, Node.js 22.13+ et npm. Aucune clé API, installation de paquet ou session avec un agent n’est nécessaire.
