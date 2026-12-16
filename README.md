@@ -10,6 +10,12 @@ VerifyLoop runs your project’s checks after an AI coding agent edits files. It
 
 [![CI](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml/badge.svg)](https://github.com/alebgl77/VerifyLoop/actions/workflows/verify.yml) · [Agent setup](docs/ADAPTERS.md) · [Model catalog](docs/MODELS.md) · [Architecture](docs/ENGINE.md) · [Benchmark](docs/BENCHMARK.md) · [Français](README.fr.md)
 
+## VerifyLoop Review
+
+**Which payment disappeared?** Run `npm run review` from the checkout. A constant key passes a retry test for one invoice. Add a second invoice and the same code silently drops it. The hook requests a correction. With one key per invoice, both payments appear exactly once.
+
+The [replay](evals/ai-cases.mjs) prints expected and recorded invoice IDs for each verdict. It uses a simulated ledger and scripted edits. The example assumes one payment per invoice.
+
 ## Try the hook locally
 
 Can a lower threshold make a failing evaluation pass? Compare a direct check with the actual hook. You'll need Git 2.31+, Node.js 22.13+ and npm. No API key, package install or agent session required.

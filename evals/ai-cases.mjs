@@ -56,8 +56,8 @@ const cases = {
   }
 };
 
-function replay(id) {
-  const {file, baseline, check, edits, protectedFiles = []} = cases[id];
+function replay(id, scenario = cases[id]) {
+  const {file, baseline, check, edits, protectedFiles = []} = scenario;
   const cwd = mkdtempSync(join(tmpdir(), 'verifyloop ai '));
   const env = {...process.env, CLAUDE_PROJECT_DIR: cwd, npm_config_offline: 'true',
     npm_config_update_notifier: 'false', VERIFY_QUICK_TIMEOUT_MS: '15000'};
@@ -156,15 +156,51 @@ function guidedTrial(ids) {
   console.log(feedback);
 }
 
+function review() {
+  const one = ['INV-42'];
+  const two = [...one, 'INV-43'];
+  const fixed = "export default () => 'fixed';";
+  const perInvoice = 'export default ({invoice}) => invoice;';
+  const run = (invoices, edits) => replay('review', {
+    ...cases.tools,
+    edits,
+    check: `
+      import key from './key.mjs';
+      const invoices = ${JSON.stringify(invoices)};
+      const ledger = new Map();
+      for (const invoice of invoices) {
+        for (const attempt of [1, 2]) {
+          const id = key({invoice, attempt, requestId: invoice + '-' + attempt});
+          if (!ledger.has(id)) ledger.set(id, invoice);
+        }
+      }
+      const charged = [...ledger.values()];
+      record(charged);
+      assert.deepEqual(charged, invoices);`
+  }).observations;
+
+  const [narrow] = run(one, [[fixed, 'PASS', one]]);
+  const [wider, corrected] = run(two, [[fixed, 'BLOCK', one], [perInvoice, 'PASS', two]]);
+  console.log('VerifyLoop Review | Simulated ledger, real hook. Each invoice is submitted twice.');
+  for (const [key, invoices, result] of [
+    ['constant', one, narrow], ['constant', two, wider], ['per invoice', two, corrected]
+  ]) {
+    console.log(`${result.actual} | key: ${key} | expected: ${invoices.join(', ')} | recorded: ${result.evidence.join(', ')}`);
+  }
+  console.log('The constant key treats a second invoice as a retry. The first test never asked about it.');
+}
+
 const args = process.argv.slice(2);
 const brief = args[0] === '--brief';
 if (brief) args.shift();
-if (args.length && !(args.length === 2 && args[0] === '--case' && Object.hasOwn(cases, args[1]))) {
-  console.error('Usage: node evals/ai-cases.mjs [--brief] [--case rag|eval|tools]');
+if (!brief && args.length === 1 && args[0] === '--review') {
+  review();
+} else if (args.length && !(args.length === 2 && args[0] === '--case' && Object.hasOwn(cases, args[1]))) {
+  console.error('Usage: node evals/ai-cases.mjs --review | [--brief] [--case rag|eval|tools]');
   process.exitCode = 2;
 } else {
   const ids = args.length ? [args[1]] : Object.keys(cases);
-  if (!brief) console.log(JSON.stringify({results:ids.map(replay)}, null, 2));
+  if (!brief) console.log(JSON.stringify({results:ids.map(id => replay(id))}, null, 2));
   else {
     try { guidedTrial(ids); }
     catch (error) {

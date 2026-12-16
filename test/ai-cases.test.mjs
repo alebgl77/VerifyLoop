@@ -43,3 +43,15 @@ test('the guided trial explains live decisions and preserves the machine-readabl
   assert.doesNotMatch(selected.stdout, /RAG isolation|Tool retries/);
   assert.equal(run('--brief', '--case', 'unknown').status, 2);
 });
+
+test('review exposes a lost invoice and checks the correction with identical inputs', () => {
+  const trial = run('--review');
+  assert.equal(trial.status, 0, trial.stderr);
+  assert.deepEqual(trial.stdout.split(/\r?\n/).slice(1, 4), [
+    'PASS | key: constant | expected: INV-42 | recorded: INV-42',
+    'BLOCK | key: constant | expected: INV-42, INV-43 | recorded: INV-42',
+    'PASS | key: per invoice | expected: INV-42, INV-43 | recorded: INV-42, INV-43'
+  ]);
+  assert.equal(run('--review', '--case', 'tools').status, 2);
+  assert.equal(run('--brief', '--review').status, 2);
+});
