@@ -46,6 +46,9 @@ test('check runs from a separate project and reports escaped labels without logs
   assert.match(html,/A &amp; B/);
   assert.doesNotMatch(html+r.output,/private child output|hidden error detail|<script>/);
   assert.ok(!html.includes(f.cwd));
+  assert.ok(html.includes('Initial HEAD</dt><dd>'+f.git('rev-parse','HEAD').toString().trim()+'</dd>'));
+  assert.ok(html.includes('Baseline selection</dt><dd>Local HEAD'));
+  assert.ok(html.includes('Check execution</dt><dd>Exited'));
 });
 
 test('check returns 1 on failure and includes the npm exit code in its report',t=>{
@@ -65,6 +68,33 @@ test('check and doctor reject a missing verify:quick script',t=>{
   assert.match(f.read('missing.html'),/<h1>UNVERIFIED<\/h1>/);
 });
 
+test('a committed script change passes locally but stops before npm with a reviewed base',t=>{
+  const f=fixture(t);
+  const base=f.git('rev-parse','HEAD').toString().trim();
+  f.write('package.json',JSON.stringify({private:true,scripts:{'verify:quick':'node --version'}}));
+  f.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','-c','commit.gpgSign=false','commit','-qam','Change script');
+  const head=f.git('rev-parse','HEAD').toString().trim();
+  assert.equal(f.run(['check']).code,0);
+  const r=f.run(['check','--base',base,'--report','review.html']);
+  assert.equal(r.code,2,r.output);
+  const html=f.read('review.html');
+  assert.ok(html.includes('Initial HEAD</dt><dd>'+head+'</dd>'));
+  assert.ok(html.includes('Criteria baseline</dt><dd>'+base+'</dd>'));
+  assert.ok(html.includes('Baseline selection</dt><dd>Caller (--base)'));
+  assert.ok(html.includes('Check execution</dt><dd>Not attempted'));
+  assert.doesNotMatch(html+r.output,/undefined|NaN/);
+});
+
+test('invalid baseline input stays out of the report',t=>{
+  const f=fixture(t);
+  const r=f.run(['check','--base','private-branch','--report','invalid.html']);
+  assert.equal(r.code,2,r.output);
+  const html=f.read('invalid.html');
+  assert.ok(html.includes('No baseline was resolved.'));
+  assert.ok(html.includes('Check execution</dt><dd>Not attempted'));
+  assert.doesNotMatch(html,/private-branch/);
+});
+
 test('check refuses to overwrite an existing report',t=>{
   const f=fixture(t);
   f.write('old.html','original');
@@ -75,9 +105,12 @@ test('check refuses to overwrite an existing report',t=>{
 test('a mutation during a successful command prevents a pass',t=>{
   const f=fixture(t);
   f.write('check.mjs',"import {writeFileSync} from 'node:fs'; writeFileSync('new.txt','mutation');");
-  const r=f.run(['check']);
+  const r=f.run(['check','--report','mutation.html']);
   assert.equal(r.code,2,r.output);
   assert.match(r.output,/changed during/);
+  const html=f.read('mutation.html');
+  assert.ok(html.includes('Check execution</dt><dd>Exited'));
+  assert.ok(html.includes('npm exit code</dt><dd>0'));
 });
 
 test('a partial staging mismatch prevents a pass',t=>{
@@ -93,9 +126,10 @@ test('a partial staging mismatch prevents a pass',t=>{
 test('check enforces a shorter configured timeout',async t=>{
   const f=fixture(t);
   f.write('check.mjs', "import { writeFileSync } from 'node:fs'; writeFileSync('.git/check.pid',String(process.pid)); setTimeout(()=>{},20000);");
-  const r=f.run(['check'],{VERIFY_QUICK_TIMEOUT_MS:'1000'});
+  const r=f.run(['check','--report','timeout.html'],{VERIFY_QUICK_TIMEOUT_MS:'1000'});
   assert.equal(r.code,2,r.output);
   assert.match(r.output,/timed out/);
+  assert.ok(f.read('timeout.html').includes('Check execution</dt><dd>Attempted, no exit code'));
   // A slow npm startup can time out before the verification script starts.
   if (process.platform === 'win32' && existsSync(f.path('.git/check.pid'))) {
     const pid=Number(f.read('.git/check.pid'));
