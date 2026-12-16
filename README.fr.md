@@ -16,6 +16,8 @@ VerifyLoop lance les contrôles de ton projet après les modifications d’un ag
 
 Le [scénario](evals/ai-cases.mjs) affiche les identifiants attendus et enregistrés à chaque étape. Le registre est simulé, les modifications sont scriptées et chaque facture doit être réglée en une fois.
 
+Lance `npm run review:study` pour retrouver chaque désaccord entre le juge, npm et le hook dans les résultats enregistrés. La commande lit les données sans exécuter les solutions.
+
 ## Essayer le hook en local
 
 Abaisser le seuil suffit-il pour valider un score insuffisant ? Compare le contrôle direct et la décision du hook avec Git 2.31+, Node.js 22.13+ et npm. Aucune clé API, installation de paquet ou session avec un agent n’est nécessaire.
