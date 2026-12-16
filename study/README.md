@@ -6,6 +6,14 @@ Then we deliberately introduced one regression per solution. All 18 still passed
 
 ![Number of injected regressions detected by each configuration](comparison.svg)
 
+## Where did the checks disagree?
+
+Run `npm run review:study` to inspect the saved JSON without executing submissions. In [results.json](results.json), observation 2 accepts a seeded refund error. The judge rejects it. In observation 3 the same fault reaches the full suite and npm rejects it. The hook follows npm in both rows. Start by inspecting the refund tests.
+
+Use `node study/review.mjs --json` for one-based row references to both sides of each comparison. To inspect a saved replay, run `node study/review.mjs --stdin --json < replay.json` in a shell with input redirection.
+
+Each agent/task group must contain one original, one fault-smoke and one fault-full observation. The report pairs by identity even when rows move. It counts a coverage difference only when the judge rejects both seeded variants and npm accepts only the smoke variant. Hook disagreements and inconclusive decisions appear separately in the findings. The report assumes the replay used the same fault for both variants. It cannot verify that assumption from the verdicts alone.
+
 ## Replay the evidence
 
 From a trusted checkout, use Node.js 22.13+, Git and npm. No API keys or package installation are needed. Review the saved JavaScript before running it. The replay executes code from the fixtures in temporary Git repositories.

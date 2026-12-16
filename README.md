@@ -16,6 +16,8 @@ VerifyLoop runs your project’s checks after an AI coding agent edits files. It
 
 The [replay](evals/ai-cases.mjs) prints expected and recorded invoice IDs for each verdict. It uses a simulated ledger and scripted edits. The example assumes one payment per invoice.
 
+Run `npm run review:study` to locate disagreements between the judge, npm and the hook by row in the saved results. No submission code runs.
+
 ## Try the hook locally
 
 Can a lower threshold make a failing evaluation pass? Compare a direct check with the actual hook. You'll need Git 2.31+, Node.js 22.13+ and npm. No API key, package install or agent session required.
