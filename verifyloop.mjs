@@ -54,15 +54,19 @@ function snapshot(cwd) {
   return {head,fingerprint:hash,partial};
 }
 
+function resolveBaseline(cwd, head, base) {
+  if (base !== undefined) {
+    requireThat(/^[0-9a-f]+$/.test(base) && base.length === head.length &&
+      git(cwd,'--literal-pathspecs','cat-file','-t',base).trim() === 'commit', 'Supply the full SHA of an available trusted commit.');
+  }
+  return base ?? head;
+}
+
 // Compare the trusted commit, candidate commit and working copy independently.
 // A restored checkout must never hide a weakened policy committed on a branch.
 function reference(cwd, head, base) {
   const run = (...args) => git(cwd,'--literal-pathspecs',...args);
   const read = (ref,path) => run('cat-file','blob',ref+':'+path);
-  if (base !== undefined) {
-    requireThat(/^[0-9a-f]+$/.test(base) && base.length === head.length &&
-      run('cat-file','-t',base).trim() === 'commit', 'Supply the full SHA of an available trusted commit.');
-  }
   try {
     const current = JSON.parse(text(join(cwd,'package.json')));
     const snapshot = protectionSnapshot(cwd,current);
@@ -147,11 +151,13 @@ async function verify(cwd,base) {
     rootOnly(cwd);
     const recipe = script(cwd);
     result.before = snapshot(cwd);
+    result.base = resolveBaseline(cwd,result.before.head,base);
     const protectedBefore = reference(cwd,result.before.head,base);
-    result.base = base ?? result.before.head;
     result.tightened = protectedBefore.tightened ?? 0;
+    result.attempted = true;
     result.code = await npm(cwd);
     result.after = snapshot(cwd);
+    resolveBaseline(cwd,result.after.head,base);
     requireThat(reference(cwd,result.after.head,base).hash === protectedBefore.hash,'Protected files changed during verification.');
     requireThat(recipe === script(cwd) && result.before.head === result.after.head &&
       result.before.fingerprint === result.after.fingerprint, 'The repository changed during verification. Inspect the changes and run again.');
@@ -171,7 +177,13 @@ function report(r, options) {
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[c]));
   const accent = {PASS:'#066a57',FAIL:'#ac2338',UNVERIFIED:'#915400'}[r.status];
-  const cells = [['Duration',r.duration],['npm exit code',r.code],['HEAD',r.before?.head.slice(0,12)],
+  const execution = !r.attempted ? 'Not attempted' : r.code === undefined ? 'Attempted, no exit code' : 'Exited';
+  const explicit = options.base !== undefined;
+  const scope = explicit
+    ? 'The caller chose the baseline. Verify its origin separately.'
+    : 'Using local HEAD as the baseline leaves earlier changes to the criteria outside this comparison.';
+  const cells = [['Duration',r.duration],['Check execution',execution],['npm exit code',r.code],
+    ['Initial HEAD',r.before?.head],['Baseline selection',explicit ? 'Caller (--base)' : 'Local HEAD'],
     ['Criteria baseline',r.base],['Tightened bounds',r.tightened],
     ['Agent label',options.agent],['Model label',options.model],['Runtime',process.version]];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -192,7 +204,7 @@ section div+div{margin-top:12px}small{display:block;color:#47627c}footer{border-
 <dl>${cells.map(([name,v])=>`<div><dt>${name}</dt><dd>${escape(v)}</dd></div>`).join('')}</dl>
 <h2>Working tree fingerprints</h2><section>${['before','after'].map((key,i)=>
 `<div><small>${i?'After':'Before'} · SHA-256</small><code>${escape(r[key]?.fingerprint)}</code></div>`).join('')}</section>
-<h2>What this covers</h2><p>This result describes one local command. Test discovery, application behavior and the proposed commit require separate checks.</p>
+<h2>What this covers</h2><p>${r.base ? scope : "No baseline was resolved."} Test discovery, application behavior and the proposed commit require separate checks.</p>
 <footer>Agent and model labels are user supplied. This report excludes logs, file paths and environment values.</footer></main></body></html>\n`;
 }
 
@@ -319,7 +331,7 @@ async function main() {
     const r = await verify(target,values.base);
     if (values.report) writeFileSync(values.report,report(r,values),{flag:'wx',mode:0o600});
     console.log(r.status+' · '+r.duration+' · '+r.reason);
-    if (r.base && (values.base || r.tightened)) console.log('Criteria baseline '+r.base+' · tightened bounds '+r.tightened);
+    if (r.tightened !== undefined && (values.base || r.tightened)) console.log('Criteria baseline '+r.base+' · tightened bounds '+r.tightened);
     if (values.report) console.log('HTML report saved.');
     return r.exit;
   }
