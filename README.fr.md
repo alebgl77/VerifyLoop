@@ -12,11 +12,11 @@ VerifyLoop lance les contrôles de ton projet après les modifications d’un ag
 
 ## VerifyLoop Review
 
-**Quel paiement a disparu ?** Lance `npm run review` à la racine du dépôt. Une clé constante passe le test de relance sur une seule facture. Ajoute une deuxième facture et le même code ignore son paiement. Le hook demande une correction. Avec une clé par facture, chaque paiement apparaît une seule fois.
+**[Quel paiement a disparu ?](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/review)** Lance `npm run review` à la racine du dépôt. Une clé constante passe le test de relance sur une seule facture. Ajoute une deuxième facture et le même code ignore son paiement. Le hook demande une correction. Avec une clé par facture, chaque paiement apparaît une seule fois.
 
 Le [scénario](evals/ai-cases.mjs) affiche les identifiants attendus et enregistrés à chaque étape. Le registre est simulé, les modifications sont scriptées et chaque facture doit être réglée en une fois.
 
-Lance `npm run review:study` pour retrouver chaque désaccord entre le juge, npm et le hook dans les résultats enregistrés. La commande lit les données sans exécuter les solutions.
+[Compare les 54 observations](https://alebgl77.github.io/VerifyLoop/challenge.html#fr/study) ou lance `npm run review:study` pour retrouver chaque désaccord entre le juge, npm et le hook dans les résultats enregistrés. La commande lit les données sans exécuter les solutions.
 
 ## Essayer le hook en local
 

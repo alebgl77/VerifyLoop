@@ -12,11 +12,11 @@ VerifyLoop runs your project’s checks after an AI coding agent edits files. It
 
 ## VerifyLoop Review
 
-**Which payment disappeared?** Run `npm run review` from the checkout. A constant key passes a retry test for one invoice. Add a second invoice and the same code silently drops it. The hook requests a correction. With one key per invoice, both payments appear exactly once.
+**[Which payment disappeared?](https://alebgl77.github.io/VerifyLoop/challenge.html#review)** Run `npm run review` from the checkout. A constant key passes a retry test for one invoice. Add a second invoice and the same code silently drops it. The hook requests a correction. With one key per invoice, both payments appear exactly once.
 
 The [replay](evals/ai-cases.mjs) prints expected and recorded invoice IDs for each verdict. It uses a simulated ledger and scripted edits. The example assumes one payment per invoice.
 
-Run `npm run review:study` to locate disagreements between the judge, npm and the hook by row in the saved results. No submission code runs.
+[Compare all 54 observations](https://alebgl77.github.io/VerifyLoop/challenge.html#study) or run `npm run review:study` to locate disagreements between the judge, npm and the hook by row in the saved results. No submission code runs.
 
 ## Try the hook locally
 
