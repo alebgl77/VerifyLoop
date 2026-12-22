@@ -243,6 +243,24 @@ cd VerifyLoop
 node study/replay.mjs</code></pre>
 </div>
 </section>
+<section class="wrap replay" id="tenant-check" aria-labelledby="tenant-title">
+<div>
+<div class="label">Separate example / RAG isolation</div>
+<h2 id="tenant-title">Now switch clients.</h2>
+<p>In the <a href="challenge.html#rag">invoice demo</a>, client A searches for “invoice”. The project test expects only A-1. The hook reports BLOCK when B-1 appears too, then PASS after the scripted fix. Replay the <a href="https://github.com/alebgl77/VerifyLoop/blob/main/evals/ai-cases.mjs">synthetic case</a> from the repository root with <code>node evals/ai-cases.mjs --case rag</code>.</p>
+</div>
+<div>
+<p>A filter hard-coded to A would also pass. Try two more checks beyond the replay. Keep the query fixed and switch to B, then to C, a client with no documents.</p>
+<div class="shell">
+<div class="label">If the filter always selects A</div>
+<ul>
+<li>A expects A-1 and gets A-1.</li>
+<li>B expects B-1 but gets A-1.</li>
+<li>C expects no results but gets A-1.</li>
+</ul>
+</div>
+</div>
+</section>
 </main>
 <footer class="wrap"><a href="https://github.com/alebgl77/VerifyLoop">VerifyLoop on GitHub ↗</a><span>Independent project · No analytics or tracking scripts</span></footer>
 <script>
