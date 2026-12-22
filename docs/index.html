@@ -246,11 +246,12 @@ node study/replay.mjs</code></pre>
 <section class="wrap replay" id="tenant-check" aria-labelledby="tenant-title">
 <div>
 <div class="label">Separate example / RAG isolation</div>
-<h2 id="tenant-title">Now switch clients.</h2>
-<p>In the <a href="challenge.html#rag">invoice demo</a>, client A searches for “invoice”. The project test expects only A-1. The hook reports BLOCK when B-1 appears too, then PASS after the scripted fix. Replay the <a href="https://github.com/alebgl77/VerifyLoop/blob/main/evals/ai-cases.mjs">synthetic case</a> from the repository root with <code>node evals/ai-cases.mjs --case rag</code>.</p>
+<h2 id="tenant-title">Would B see A’s invoice?</h2>
+<p>In the <a href="challenge.html#rag">invoice demo</a>, client A searches for “invoice”. With <strong>Text only</strong>, the search returns A-1 and B-1 (BLOCK). Select <strong>Text + tenant</strong> and only A-1 remains (PASS).</p>
+<p>Run the <a href="https://github.com/alebgl77/VerifyLoop/blob/main/evals/ai-cases.mjs">same check</a> from the repository root with <code>node evals/ai-cases.mjs --case rag</code>.</p>
 </div>
 <div>
-<p>A filter hard-coded to A would also pass. Try two more checks beyond the replay. Keep the query fixed and switch to B, then to C, a client with no documents.</p>
+<p>The demo and the replay only test A. A filter that always selects A would pass too. To catch that bug, add two test cases with the same query, one for B and one for C, a client with no documents.</p>
 <div class="shell">
 <div class="label">If the filter always selects A</div>
 <ul>
