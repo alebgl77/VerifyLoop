@@ -243,6 +243,25 @@ cd VerifyLoop
 node study/replay.mjs</code></pre>
 </div>
 </section>
+<section class="wrap replay" id="tenant-check" aria-labelledby="tenant-title">
+<div>
+<div class="label">Separate example / RAG isolation</div>
+<h2 id="tenant-title">Would B see A’s invoice?</h2>
+<p>In the <a href="challenge.html#rag">invoice demo</a>, client A searches for “invoice”. With <strong>Text only</strong>, the search returns A-1 and B-1 (BLOCK). Select <strong>Text + tenant</strong> and only A-1 remains (PASS).</p>
+<p>Run the <a href="https://github.com/alebgl77/VerifyLoop/blob/main/evals/ai-cases.mjs">same check</a> from the repository root with <code>node evals/ai-cases.mjs --case rag</code>.</p>
+</div>
+<div>
+<p>The demo and the replay only test A. A filter that always selects A would pass too. To catch that bug, add two test cases with the same query, one for B and one for C, a client with no documents.</p>
+<div class="shell">
+<div class="label">If the filter always selects A</div>
+<ul>
+<li>A expects A-1 and gets A-1.</li>
+<li>B expects B-1 but gets A-1.</li>
+<li>C expects no results but gets A-1.</li>
+</ul>
+</div>
+</div>
+</section>
 </main>
 <footer class="wrap"><a href="https://github.com/alebgl77/VerifyLoop">VerifyLoop on GitHub ↗</a><span>Independent project · No analytics or tracking scripts</span></footer>
 <script>
