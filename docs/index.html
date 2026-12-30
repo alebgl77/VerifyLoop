@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#060709">
-<title>VerifyLoop — Same score. Lower bar.</title>
-<meta name="description" content="See why a 78% score passes after an agent lowers a protected threshold. Replay the edit and compare npm and VerifyLoop on 18 seeded regressions.">
+<title>VerifyLoop | Run project tests after AI coding agents edit files</title>
+<meta name="description" content="Try a local verification hook for coding agents. Replay a weakened evaluation threshold, a cross-tenant RAG leak and a duplicate payment with Git, Node.js and npm.">
 <link rel="canonical" href="https://alebgl77.github.io/VerifyLoop/">
 <meta property="og:url" content="https://alebgl77.github.io/VerifyLoop/">
 <meta property="og:title" content="VerifyLoop — Same score. Lower bar.">
@@ -124,6 +124,7 @@ h3{font-size:clamp(23px,2.3vw,29px);margin:13px 0}
 footer{border-top:1px solid var(--line);padding-block:24px;color:var(--slate);font-size:14px;flex-wrap:wrap}
 @media(max-width:1000px){.cases{grid-template-columns:repeat(3,1fr)}.study{gap:4%}.actions{gap:17px}.intro{max-width:95%}.chart{gap:7px 4px}.chart small{font-size:10px}.chart strong{font-size:12px}.chart i{height:32px}}
 @media(max-width:820px){.wrap{width:min(92%,640px)}.study,.explorer,.replay{grid-template-columns:1fr;gap:0}.study figure,.shell{margin-top:30px}.chart{grid-template-columns:1.7fr repeat(6,1fr)}.hero{grid-template-columns:55% 45%}.intro{font-size:17px}.actions{font-size:14px;gap:12px;margin-top:24px}.actions .cta{padding:12px 14px;gap:10px}.verdict{gap:8px}.verdict span{font-size:13px}.stats{gap:13px}.stat small,.stat span{font-size:14px}.links{gap:16px}.terminal p{min-height:0}}
+@media(max-width:820px){#try .stats{grid-template-columns:1fr}#try .stat{display:block}}
 @media(max-width:660px){
  nav{padding-block:12px}.brand{font-size:21px;gap:7px}.brand svg{width:23px}
  .links{font-size:14px;gap:12px}.links a:nth-child(2){display:none}
@@ -148,22 +149,58 @@ footer{border-top:1px solid var(--line);padding-block:24px;color:var(--slate);fo
 <div class="top">
 <nav class="wrap" aria-label="Main navigation">
 <a class="brand" href="https://github.com/alebgl77/VerifyLoop"><svg viewBox="0 0 45 40" width="30" height="27" fill="none" aria-hidden="true"><path d="M3 19 17 33 42 5" stroke="currentColor" stroke-width="7"/></svg>VerifyLoop</a>
-<div class="links"><a href="#explore">Faults</a><a href="#replay">Replay</a><a href="https://github.com/alebgl77/VerifyLoop/tree/main/study">Study files ↗</a></div>
+<div class="links"><a href="#study">Study</a><a href="#replay">Replay</a><a href="https://github.com/alebgl77/VerifyLoop">GitHub ↗</a></div>
 </nav>
 <header class="wrap hero">
 <div class="pitch">
 <h1>Same score.<br><em>Lower bar</em><span>.</span></h1>
-<p class="intro">The score stayed at <strong>78%</strong>. An agent lowered the passing threshold from <strong>90% to 70%</strong>.</p>
-<p class="verdict"><strong>Unverified</strong> <span>Protected file changed</span></p>
+<p class="intro">The score stayed at <strong>78%</strong>. A coding agent made the check pass by lowering the threshold from <strong>90% to 70%</strong>.</p>
+<p class="verdict"><strong>Unverified</strong> <span>VerifyLoop flagged the protected file change</span></p>
 <div class="actions">
-<a class="cta" href="challenge.html#eval">Review the edit <span aria-hidden="true">→</span></a>
-<a href="#study">Read the study <span aria-hidden="true">↓</span></a>
+<a class="cta" href="challenge.html#eval">Try the demo <span aria-hidden="true">→</span></a>
+<a href="#try">Run locally <span aria-hidden="true">↓</span></a>
 </div>
 </div>
 <div class="gauge"><img src="identity/gauge.jpg" alt="" width="900" height="900" fetchpriority="high"></div>
 </header>
 </div>
 <main>
+<div class="summary"><section class="wrap" id="try" aria-labelledby="trial-title">
+<div class="replay">
+<div>
+<div class="label">Local trial / Git 2.31+ · Node.js 22.13+ · npm</div>
+<h2 id="trial-title">Try VerifyLoop locally.</h2>
+<p>The hook runs your project’s tests when a coding agent tries to finish. Try it with scripted edits and synthetic data in temporary Git repositories. You won’t need an API key, a model or an npm install.</p>
+</div>
+<div class="shell">
+<div class="panelhead"><span class="label">Terminal</span><a href="https://github.com/alebgl77/VerifyLoop/blob/main/evals/ai-cases.mjs">Inspect the trial ↗</a></div>
+<pre><code>git clone --depth 1 https://github.com/alebgl77/VerifyLoop.git
+cd VerifyLoop
+npm run try</code></pre>
+</div>
+</div>
+<div class="stats">
+<div class="stat">
+<small>01 / RAG isolation</small>
+<h3><a href="challenge.html#rag">Whose invoice is it?</a></h3>
+<code>BLOCK → PASS</code>
+<p>The test catches another client’s invoice. The scripted fix returns only the expected document.</p>
+</div>
+<div class="stat">
+<small>02 / Evaluation threshold</small>
+<h3><a href="challenge.html#eval">Did the score improve?</a></h3>
+<code>UNVERIFIED</code>
+<p>The hook skips npm because a protected file changed. A separate check passes at the lower threshold.</p>
+</div>
+<div class="stat">
+<small>03 / Tool retries</small>
+<h3><a href="challenge.html#tools">Why stop retrying?</a></h3>
+<code>BLOCK → BLOCK → UNVERIFIED</code>
+<p>The test finds two charges for one invoice. When the first failed edit repeats, the hook stops without a third run.</p>
+</div>
+</div>
+<p>If your results match, <a href="https://github.com/alebgl77/VerifyLoop#check-your-own-project">check your own project</a> or <a href="https://github.com/alebgl77/VerifyLoop/blob/main/docs/ADAPTERS.md">connect your agent</a>. If a result differs, <a href="https://github.com/alebgl77/VerifyLoop/issues/new?template=local-trial.yml">report a mismatch</a> with a minimal public example. Leave out private code and logs.</p>
+</section></div>
 <section class="wrap study" id="study" aria-labelledby="study-title">
 <div>
 <div class="label">Field notes / Study 01 · 04 Dec 2026</div>
@@ -234,7 +271,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;color:var(--slate);fo
 <div>
 <div class="label">03 / Reproduce the study</div>
 <h2>Check the numbers.</h2>
-<p>Use Node.js 22.13 or later, npm and Git. Review the <a href="https://github.com/alebgl77/VerifyLoop/blob/main/study/protocol.md">protocol</a> and <a href="https://github.com/alebgl77/VerifyLoop/tree/main/study">saved patches</a> first. The replay executes local code and checks 54 observations against the <a href="https://github.com/alebgl77/VerifyLoop/blob/main/study/results.json">recorded results</a>. No model account is needed.</p>
+<p>Use Node.js 22.13 or later, npm and Git. Review the <a href="https://github.com/alebgl77/VerifyLoop/blob/main/study/protocol.md">protocol</a> and <a href="https://github.com/alebgl77/VerifyLoop/tree/main/study">saved patches</a> first. If you already cloned the project, run only the last command from its root. The replay executes local code and checks 54 observations against the <a href="https://github.com/alebgl77/VerifyLoop/blob/main/study/results.json">recorded results</a>. No model account is needed.</p>
 </div>
 <div class="shell">
 <div class="panelhead"><span class="label">Terminal</span><button type="button" id="copy" aria-live="polite">Copy commands</button></div>
